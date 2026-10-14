@@ -55,3 +55,8 @@ Tudo pode ser exportado em CSV (Ajustes).
 ```
 
 Requer JDK 17+ e Android SDK 35. Mínimo Android 8.0 (API 26).
+
+## Licença
+
+Software proprietário. Todos os direitos reservados. Veja [LICENSE](LICENSE).
+Não é permitido copiar, modificar, distribuir ou vender este código sem autorização por escrito.
