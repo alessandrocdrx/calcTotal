@@ -12,8 +12,8 @@ object NumberParser {
     }
 
     private val units = mapOf(
-        "zero" to 0, "um" to 1, "uma" to 1, "dois" to 2, "duas" to 2, "tres" to 3, "quatro" to 4,
-        "cinco" to 5, "seis" to 6, "meia" to 6, "sete" to 7, "oito" to 8, "nove" to 9, "dez" to 10,
+        "zero" to 0, "um" to 1, "uma" to 1, "dois" to 2, "duas" to 2, "tres" to 3, "treis" to 3, "quatro" to 4,
+        "cinco" to 5, "seis" to 6, "meia" to 6, "sete" to 7, "oito" to 8, "nove" to 9, "dez" to 10, "des" to 10,
         "onze" to 11, "doze" to 12, "treze" to 13, "catorze" to 14, "quatorze" to 14, "quinze" to 15,
         "dezesseis" to 16, "dezasseis" to 16, "dezessete" to 17, "dezassete" to 17, "dezoito" to 18,
         "dezenove" to 19, "dezanove" to 19,
@@ -22,7 +22,7 @@ object NumberParser {
         "vinte" to 20, "trinta" to 30, "quarenta" to 40, "cinquenta" to 50, "sessenta" to 60,
         "setenta" to 70, "oitenta" to 80, "noventa" to 90,
     )
-    private val hundreds = mapOf("cem" to 100, "cento" to 100)
+    private val hundreds = mapOf("cem" to 100, "sem" to 100, "cento" to 100)
 
     private val skipPhrases = listOf("nao sei", "pular", "pula", "passo", "proxima", "sei la")
 
