@@ -1,6 +1,7 @@
 package com.alessandro.tabuada.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -85,7 +87,17 @@ fun TrainingScreen(onFinished: (Long) -> Unit, vm: TrainingViewModel = viewModel
         )
     }
 
-    Surface(Modifier.fillMaxSize()) {
+    // A tela inteira pisca verde no acerto e vermelho no erro.
+    val fbNow = st.feedback.takeIf { st.phase == Phase.FEEDBACK }
+    val bg by animateColorAsState(
+        when {
+            fbNow == null -> MaterialTheme.colorScheme.surface
+            fbNow.correct -> Good.copy(alpha = 0.28f).compositeOver(MaterialTheme.colorScheme.surface)
+            else -> Bad.copy(alpha = 0.28f).compositeOver(MaterialTheme.colorScheme.surface)
+        },
+        label = "fundo",
+    )
+    Surface(Modifier.fillMaxSize(), color = bg) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
             when (st.phase) {
                 Phase.LOADING, Phase.FINISHED -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -209,14 +221,15 @@ private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel) {
         colors = CardDefaults.cardColors(containerColor = (if (fb.correct) Good else Bad).copy(alpha = 0.15f)),
     ) {
         Column(Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (fb.correct) "✓" else "✗", color = if (fb.correct) Good else Bad, fontSize = 72.sp, fontWeight = FontWeight.Black)
             Text(
                 when {
-                    fb.correct -> "Certo! ${secs(fb.timeMs)}"
-                    fb.timedOut -> "Tempo esgotado!"
-                    fb.skipped -> "Pulou"
-                    else -> "Errado"
+                    fb.correct -> "ACERTOU! ${secs(fb.timeMs)}"
+                    fb.timedOut -> "TEMPO ESGOTADO!"
+                    fb.skipped -> "PULOU"
+                    else -> "ERROU!"
                 },
-                color = if (fb.correct) Good else Bad, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
+                color = if (fb.correct) Good else Bad, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium,
             )
             if (!fb.correct) {
                 Text("${fb.fact.label} = ${fb.fact.answer}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)

@@ -392,7 +392,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             if (n < 2) { retries[fact] = n + 1; queue.addLast(fact to true) }
         }
 
-        if (correct) feedback.correct(settings.sounds) else feedback.wrong(settings.sounds, settings.vibration)
+        if (correct) feedback.correct(settings.sounds, settings.vibration) else feedback.wrong(settings.sounds, settings.vibration)
 
         _state.update {
             val streak = if (correct) it.streak + 1 else 0
@@ -408,9 +408,9 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             )
         }
         val wait = when {
-            correct -> 650L
+            correct -> 900L
             config.mode == Mode.CONTRA_O_RELOGIO -> 1200L
-            else -> 2600L
+            else -> 2200L
         }
         advanceJob?.cancel()
         advanceJob = viewModelScope.launch {
