@@ -2,21 +2,28 @@ package com.alessandro.tabuada.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,172 +32,302 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.alessandro.tabuada.domain.InputMethod
 import com.alessandro.tabuada.domain.Mode
 import com.alessandro.tabuada.domain.QuestionGenerator
+import com.alessandro.tabuada.domain.TrainingConfig
 import com.alessandro.tabuada.domain.pct
 import com.alessandro.tabuada.ui.components.SectionTitle
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private val STEPS = listOf("Nível", "Tabuadas", "Resposta", "Começar")
+
+/** Escolha do treino em passos: nível → tabuadas → como responder → resumo. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = viewModel()) {
     val context = LocalContext.current
     var config by remember { mutableStateOf(vm.settings.config.let { if (it.mode == Mode.PERSONALIZADO) it.copy(mode = Mode.CRESCENTE) else it }) }
+    var step by rememberSaveable { mutableIntStateOf(0) }
     val stats by vm.stats.collectAsState()
     val sessions by vm.sessions.collectAsState()
     var voiceDenied by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    LaunchedEffect(step) { scroll.animateScrollTo(0) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) config = config.copy(inputMethod = InputMethod.VOZ) else voiceDenied = true
+        if (granted) { config = config.copy(inputMethod = InputMethod.VOZ); step = 3 } else voiceDenied = true
+    }
+    val preview = remember(config, stats) {
+        if (config.mode == Mode.CONTRA_O_RELOGIO) -1 else QuestionGenerator.generate(config, stats?.facts.orEmpty()).size
     }
 
-    val preview = remember(config, stats) {
-        if (config.mode == Mode.CONTRA_O_RELOGIO) -1
-        else QuestionGenerator.generate(config, stats?.facts.orEmpty()).size
-    }
+    val back: () -> Unit = { if (step > 0) step -= 1 else onBack() }
+    BackHandler(onBack = back)
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Escolha seu treino") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
+                navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
             )
         },
         bottomBar = {
-            Column(Modifier.padding(16.dp)) {
-                Button(
-                    onClick = { vm.settings.config = config; onStart() },
-                    enabled = preview != 0,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                ) {
-                    Text(
-                        when (preview) {
-                            -1 -> "Começar (${config.sprintSeconds}s)"
-                            0 -> "Nada para treinar com essa escolha"
-                            else -> "Começar • $preview perguntas"
+            val label = when (step) {
+                1 -> if (config.tables.isEmpty()) "Escolha pelo menos uma tabuada" else "Próximo →"
+                3 -> when (preview) {
+                    -1 -> "▶ Começar (${config.sprintSeconds}s)"
+                    0 -> "Nada para treinar com essa escolha"
+                    else -> "▶ Começar · $preview perguntas"
+                }
+                else -> null
+            }
+            if (label != null) {
+                Column(Modifier.padding(16.dp)) {
+                    Button(
+                        onClick = {
+                            if (step == 1) step = 2 else { vm.settings.config = config; onStart() }
                         },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                        enabled = if (step == 1) config.tables.isNotEmpty() else preview != 0,
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                    ) { Text(label, style = MaterialTheme.typography.titleMedium) }
                 }
             }
         },
     ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            SectionTitle("Níveis")
-            Mode.selectable.filter { it.isLevel }.forEach { m ->
-                ModeCard(m, config.mode == m, sessions.filter { it.mode == m.name && it.answered > 0 }.let { l ->
-                    if (l.isEmpty()) null else "Jogado ${l.size}× • melhor: ${pct(l.maxOf { it.correctCount.toDouble() / it.answered })}"
-                }) { config = config.copy(mode = m) }
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            Stepper(step) { step = it }
+            HorizontalDivider()
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Spacer(Modifier.height(4.dp))
+                when (step) {
+                    0 -> {
+                        Title("Qual treino?", "Toque para escolher e seguir.")
+                        Mode.selectable.filter { it.isLevel }.forEach { m ->
+                            val played = sessions.filter { it.mode == m.name && it.answered > 0 }
+                            ModeCard(
+                                m, config.mode == m,
+                                if (played.isEmpty()) null
+                                else "Jogado ${played.size}× · melhor: ${pct(played.maxOf { it.correctCount.toDouble() / it.answered })}",
+                            ) { config = config.copy(mode = m); step = 1 }
+                        }
+                        SectionTitle("Extras")
+                        Mode.selectable.filter { !it.isLevel }.forEach { m ->
+                            ModeCard(m, config.mode == m, null) { config = config.copy(mode = m); step = 1 }
+                        }
+                    }
+                    1 -> TablesStep(config) { config = it }
+                    2 -> {
+                        Title("Como você vai responder?", "Toque para escolher e seguir.")
+                        ChoiceCard("⌨️ Digitando", "Teclado numérico na tela.", config.inputMethod == InputMethod.TECLADO) {
+                            config = config.copy(inputMethod = InputMethod.TECLADO); step = 3
+                        }
+                        ChoiceCard(
+                            "🎤 Falando",
+                            "O microfone abre sozinho em cada pergunta e o cronômetro começa quando a conta aparece. " +
+                                "Fale só o número (\"cinquenta e seis\"); diga \"pular\" ou \"não sei\" para passar. O teclado continua disponível.",
+                            config.inputMethod == InputMethod.VOZ,
+                        ) {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                config = config.copy(inputMethod = InputMethod.VOZ); step = 3
+                            } else permission.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                        if (voiceDenied) Text("Sem permissão do microfone não dá para responder falando.", color = MaterialTheme.colorScheme.error)
+                    }
+                    else -> SummaryStep(config, onEdit = { step = it }) { config = it }
+                }
+                Spacer(Modifier.height(16.dp))
             }
-            SectionTitle("Extras")
-            Mode.selectable.filter { !it.isLevel }.forEach { m ->
-                ModeCard(m, config.mode == m, null) { config = config.copy(mode = m) }
-            }
+        }
+    }
+}
 
-            SectionTitle("Tabuadas")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (1..10).forEach { t ->
-                    FilterChip(
-                        selected = t in config.tables,
-                        onClick = { config = config.copy(tables = if (t in config.tables) config.tables - t else config.tables + t) },
-                        label = { Text("$t") },
+@Composable
+private fun Stepper(step: Int, onStep: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp)) {
+        STEPS.forEachIndexed { i, t ->
+            val done = i < step
+            val current = i == step
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = i < step) { onStep(i) }.padding(2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(26.dp).clip(CircleShape).background(
+                        when {
+                            current -> MaterialTheme.colorScheme.primary
+                            done -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (done) "✓" else "${i + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                        color = if (current) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                FilterChip(selected = config.tables.size == 10, onClick = { config = config.copy(tables = (1..10).toSet()) }, label = { Text("Todas") })
-                FilterChip(selected = false, onClick = { config = config.copy(tables = emptySet()) }, label = { Text("Limpar") })
+                Text(t, style = MaterialTheme.typography.labelSmall, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
             }
+        }
+    }
+}
 
-            SectionTitle("Multiplicar de ${config.minMultiplier} a ${config.maxMultiplier}")
-            RangeSlider(
-                value = config.minMultiplier.toFloat()..config.maxMultiplier.toFloat(),
-                onValueChange = { r ->
-                    config = config.copy(minMultiplier = r.start.roundToInt(), maxMultiplier = r.endInclusive.roundToInt())
-                },
-                valueRange = 1f..10f,
-                steps = 8,
-            )
+@Composable
+private fun Title(text: String, sub: String? = null) {
+    Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
-            if (config.mode.usesQuestionCount) {
-                SectionTitle("Quantidade de perguntas")
-                ChipChoice(listOf(10, 20, 30, 50, 0), config.questionCount, { if (it == 0) "Todas" else "$it" }) {
-                    config = config.copy(questionCount = it)
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TablesStep(config: TrainingConfig, onChange: (TrainingConfig) -> Unit) {
+    Title("Quais tabuadas?", "Toque nos números para ligar ou desligar.")
+    (0..1).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (1..5).map { row * 5 + it }.forEach { t ->
+                val on = t in config.tables
+                Box(
+                    Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { onChange(config.copy(tables = if (on) config.tables - t else config.tables + t)) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "$t", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            if (config.mode == Mode.CONTRA_O_RELOGIO) {
-                SectionTitle("Duração")
-                ChipChoice(listOf(30, 60, 120, 300), config.sprintSeconds, { if (it < 60) "${it}s" else "${it / 60} min" }) {
-                    config = config.copy(sprintSeconds = it)
-                }
-            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { onChange(config.copy(tables = (1..10).toSet())) }, modifier = Modifier.weight(1f)) { Text("Todas") }
+        OutlinedButton(onClick = { onChange(config.copy(tables = emptySet())) }, modifier = Modifier.weight(1f)) { Text("Nenhuma") }
+    }
+    SectionTitle("Multiplicar de ${config.minMultiplier} a ${config.maxMultiplier}")
+    RangeSlider(
+        value = config.minMultiplier.toFloat()..config.maxMultiplier.toFloat(),
+        onValueChange = { r -> onChange(config.copy(minMultiplier = r.start.roundToInt(), maxMultiplier = r.endInclusive.roundToInt())) },
+        valueRange = 1f..10f,
+        steps = 8,
+    )
+    if (config.mode.usesQuestionCount) {
+        SectionTitle("Quantas perguntas?")
+        ChipChoice(listOf(10, 20, 30, 50, 0), config.questionCount, { if (it == 0) "Todas" else "$it" }) {
+            onChange(config.copy(questionCount = it))
+        }
+    }
+    if (config.mode == Mode.CONTRA_O_RELOGIO) {
+        SectionTitle("Duração")
+        ChipChoice(listOf(30, 60, 120, 300), config.sprintSeconds, { if (it < 60) "${it}s" else "${it / 60} min" }) {
+            onChange(config.copy(sprintSeconds = it))
+        }
+    }
+}
 
-            SectionTitle("Como responder")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = config.inputMethod == InputMethod.TECLADO,
-                    onClick = { config = config.copy(inputMethod = InputMethod.TECLADO) },
-                    label = { Text("⌨️ Digitando") },
-                )
-                FilterChip(
-                    selected = config.inputMethod == InputMethod.VOZ,
-                    onClick = {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            config = config.copy(inputMethod = InputMethod.VOZ)
-                        } else permission.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                    label = { Text("🎤 Falando") },
-                )
-            }
-            if (voiceDenied) Text("Sem permissão do microfone não dá para responder falando.", color = MaterialTheme.colorScheme.error)
-            if (config.inputMethod == InputMethod.VOZ) {
-                Text(
-                    "O microfone abre sozinho em cada pergunta e o cronômetro começa quando a conta aparece. " +
-                        "Fale só o número (\"cinquenta e seis\"). Diga \"pular\" ou \"não sei\" para passar. " +
-                        "O teclado continua disponível.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            ToggleRow("Ler a pergunta em voz alta", "O cronômetro começa ao terminar a leitura", config.readAloud) {
-                config = config.copy(readAloud = it)
-            }
-            if (config.inputMethod == InputMethod.TECLADO) {
-                ToggleRow("Confirmar sozinho", "Envia assim que digitar a quantidade de dígitos da resposta", config.autoConfirm) {
-                    config = config.copy(autoConfirm = it)
-                }
-            }
-            if (config.mode != Mode.CONTRA_O_RELOGIO) {
-                ToggleRow("Refazer os erros no final", "Cada conta errada volta até 2 vezes no fim da sessão", config.repeatMistakes) {
-                    config = config.copy(repeatMistakes = it)
-                }
-            }
+@Composable
+private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange: (TrainingConfig) -> Unit) {
+    var more by rememberSaveable { mutableStateOf(false) }
+    Title("Tudo pronto")
+    val tables = if (config.tables.size == 10) "todas" else config.tables.sorted().joinToString(", ")
+    SummaryRow("Treino", config.mode.title) { onEdit(0) }
+    SummaryRow(
+        "Tabuadas",
+        "$tables · ×${config.minMultiplier} a ×${config.maxMultiplier}" +
+            (if (config.mode.usesQuestionCount) " · ${if (config.questionCount == 0) "todas as" else config.questionCount} perguntas" else "") +
+            (if (config.mode == Mode.CONTRA_O_RELOGIO) " · ${config.sprintSeconds}s" else ""),
+    ) { onEdit(1) }
+    SummaryRow("Resposta", if (config.inputMethod == InputMethod.VOZ) "🎤 Falando" else "⌨️ Digitando") { onEdit(2) }
 
-            SectionTitle("Tempo limite por pergunta")
-            ChipChoice(listOf(0, 3, 5, 8, 10, 15), config.timeLimitSeconds, { if (it == 0) "Sem limite" else "${it}s" }) {
-                config = config.copy(timeLimitSeconds = it)
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { more = !more }.padding(vertical = 8.dp)) {
+                Text(if (more) "▾ Mais opções" else "▸ Mais opções", fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.height(24.dp))
+            if (more) {
+                ToggleRow("Ler a pergunta em voz alta", "O cronômetro começa ao terminar a leitura", config.readAloud) {
+                    onChange(config.copy(readAloud = it))
+                }
+                if (config.inputMethod == InputMethod.TECLADO) {
+                    ToggleRow("Confirmar sozinho", "Envia assim que digitar a quantidade de dígitos da resposta", config.autoConfirm) {
+                        onChange(config.copy(autoConfirm = it))
+                    }
+                }
+                if (config.mode != Mode.CONTRA_O_RELOGIO) {
+                    ToggleRow("Refazer os erros no final", "Cada conta errada volta até 2 vezes no fim da sessão", config.repeatMistakes) {
+                        onChange(config.copy(repeatMistakes = it))
+                    }
+                }
+                SectionTitle("Tempo limite por pergunta")
+                ChipChoice(listOf(0, 3, 5, 8, 10, 15), config.timeLimitSeconds, { if (it == 0) "Sem limite" else "${it}s" }) {
+                    onChange(config.copy(timeLimitSeconds = it))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, fontWeight = FontWeight.Bold)
+            }
+            Text("Mudar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ChoiceCard(title: String, description: String, selected: Boolean, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(description, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -198,17 +335,17 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
 @Composable
 private fun ModeCard(mode: Mode, selected: Boolean, info: String?, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
         ),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text(
-                (mode.level?.let { "Nível $it • " } ?: "") + mode.title,
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-            )
+            mode.level?.let {
+                Text("NÍVEL $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            Text(mode.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(mode.description, style = MaterialTheme.typography.bodySmall)
             if (info != null) Text(info, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
