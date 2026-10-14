@@ -1,5 +1,7 @@
 package com.alessandro.tabuada.domain
 
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import com.alessandro.tabuada.domain.NumberParser.Result
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -37,5 +39,13 @@ class NumberParserTest {
         assertEquals(Result.Skip, NumberParser.parse("não sei"))
         assertEquals(Result.Skip, NumberParser.parse("pular"))
         assertEquals(Result.Nothing, NumberParser.parse("hmm"))
+    }
+
+    @Test
+    fun `palavras extras e mistura de palavra com digito`() {
+        assertTrue(NumberParser.matches("isso cinquenta e seis", 56, 7, 8))
+        assertTrue(NumberParser.matches("56 isso", 56, 7, 8))
+        assertTrue(NumberParser.matches("cinquenta e 6", 56, 7, 8))
+        assertFalse(NumberParser.matches("sete vezes oito", 7, 1, 7))
     }
 }
