@@ -49,6 +49,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
     val settings = vm.settings
     var goal by remember { mutableIntStateOf(settings.dailyGoal) }
     var sounds by remember { mutableStateOf(settings.sounds) }
+    var errorSound by remember { mutableStateOf(settings.errorSound) }
     var vibration by remember { mutableStateOf(settings.vibration) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -68,7 +69,9 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
                 }
             }
             SectionTitle("Durante o treino")
-            ToggleRow("Sons de acerto e erro", null, sounds) { sounds = it; settings.sounds = it }
+            SectionTitle("Efeitos")
+            ToggleRow("Som ao acertar", "Plim curto e baixo", sounds) { sounds = it; settings.sounds = it }
+            ToggleRow("Som ao errar", "Duas notas suaves", errorSound) { errorSound = it; settings.errorSound = it }
             ToggleRow("Vibrar ao errar", null, vibration) { vibration = it; settings.vibration = it }
 
             SectionTitle("Seus dados")

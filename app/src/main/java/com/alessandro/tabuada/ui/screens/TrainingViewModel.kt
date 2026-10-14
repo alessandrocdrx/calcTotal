@@ -392,7 +392,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             if (n < 2) { retries[fact] = n + 1; queue.addLast(fact to true) }
         }
 
-        if (correct) feedback.correct(settings.sounds, settings.vibration) else feedback.wrong(settings.sounds, settings.vibration)
+        if (correct) feedback.correct(settings.sounds) else feedback.wrong(settings.errorSound, settings.vibration)
 
         _state.update {
             val streak = if (correct) it.streak + 1 else 0
