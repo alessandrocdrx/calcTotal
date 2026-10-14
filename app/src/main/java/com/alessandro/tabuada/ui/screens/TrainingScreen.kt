@@ -235,7 +235,7 @@ private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel) {
             if (!fb.correct) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     if (fb.byVoice && !fb.skipped) {
-                        OutlinedButton(onClick = vm::reportRecognitionIssue) { Text("Não falei isso") }
+                        OutlinedButton(onClick = vm::reportRecognitionIssue) { Text("Não falei isso · rever no final") }
                     }
                     FilledTonalButton(onClick = vm::continueNow) { Text("Continuar") }
                 }

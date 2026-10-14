@@ -275,10 +275,11 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
 
     override fun onPartial(alternatives: List<String>) {
         if (_state.value.phase != Phase.QUESTION || _state.value.typed.isNotEmpty()) return
-        val expected = _state.value.fact?.answer ?: return
+        val fact = _state.value.fact ?: return
+        val expected = fact.answer
         val numbers = alternatives.map { it to NumberParser.parse(it) }
         // Resposta certa em qualquer alternativa do parcial: aceita na hora (mais justo com o tempo).
-        numbers.firstOrNull { (_, r) -> r is NumberParser.Result.Number && r.value == expected }?.let { (text, _) ->
+        alternatives.firstOrNull { NumberParser.matches(it, expected, fact.a, fact.b) }?.let { text ->
             voice.cancel()
             submit(expected, InputMethod.VOZ, transcript = text)
             return
@@ -292,9 +293,9 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         if (_state.value.typed.isNotEmpty()) return
         _state.update { it.copy(voice = it.voice.copy(listening = false)) }
         // Se alguma alternativa for a resposta certa, fica com ela (o reconhecedor às vezes põe a certa em 2º).
-        val expected = _state.value.fact?.answer
-        alternatives.firstOrNull { (NumberParser.parse(it) as? NumberParser.Result.Number)?.value == expected }?.let {
-            submit(expected, InputMethod.VOZ, transcript = it); return
+        val fact = _state.value.fact ?: return
+        alternatives.firstOrNull { NumberParser.matches(it, fact.answer, fact.a, fact.b) }?.let {
+            submit(fact.answer, InputMethod.VOZ, transcript = it); return
         }
         for (alt in alternatives) {
             when (val r = NumberParser.parse(alt)) {
@@ -303,6 +304,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
                 NumberParser.Result.Nothing -> Unit
             }
         }
+        if (submitHeard()) return
         val heard = alternatives.firstOrNull().orEmpty()
         _state.update {
             it.copy(voice = it.voice.copy(message = if (heard.isBlank()) "Não entendi, fale de novo" else "Ouvi \"$heard\" — fale só o número"))
@@ -317,7 +319,19 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             _state.update { it.copy(voice = it.voice.copy(needsTap = true, message = "Microfone indisponível (erro $code). Toque no microfone ou use o teclado.")) }
             return
         }
+        if (submitHeard()) return
         relisten()
+    }
+
+    /**
+     * O número já apareceu na tela (parcial), mas o reconhecedor terminou sem resultado final:
+     * vale o que foi mostrado, em vez de pedir para falar de novo.
+     */
+    private fun submitHeard(): Boolean {
+        val v = _state.value.voice
+        val heard = v.heard ?: return false
+        submit(heard, InputMethod.VOZ, transcript = v.partial)
+        return true
     }
 
     private fun relisten() {
@@ -444,12 +458,12 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             queue.lastOrNull()?.takeIf { it.first == fb.fact && it.second }?.let { queue.removeLast() }
             if (n <= 1) retries.remove(fb.fact) else retries[fb.fact] = n - 1
         }
-        queue.addFirst(fb.fact to st.isRetry)
+        // Volta para o fim da fila: é revista no final, sem contar como erro.
+        queue.addLast(fb.fact to st.isRetry)
         _state.update {
             it.copy(
                 wrongCount = it.wrongCount - 1,
-                index = it.index - 1,
-                voice = it.voice.copy(message = "Ok, vamos de novo. Fale devagar."),
+                voice = it.voice.copy(message = "Ok, ${fb.fact.label} volta no final."),
             )
         }
         nextQuestion()

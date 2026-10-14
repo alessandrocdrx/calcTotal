@@ -52,8 +52,14 @@ object NumberParser {
         for (t in tokens) {
             when {
                 t.all { it.isDigit() } -> {
-                    flush()
-                    t.toIntOrNull()?.let { out += it }
+                    val d = t.toIntOrNull()
+                    // "cinquenta e 6": o reconhecedor às vezes mistura palavra e dígito
+                    if (d != null && d in 1..9 && current != null && lastLevel == 2) {
+                        current = current!! + d; lastLevel = 1
+                    } else {
+                        flush()
+                        d?.let { out += it }
+                    }
                 }
                 t in hundreds -> {
                     flush(); current = 100; lastLevel = 3
@@ -82,6 +88,17 @@ object NumberParser {
     /**
      * A resposta é o último número dito — assim "sete vezes oito, cinquenta e seis" vira 56.
      */
+    /**
+     * Confere contra a resposta esperada: vale se for o último número ou se ela aparecer no meio
+     * de outras palavras ("isso, cinquenta e seis, isso") — exceto quando coincide com um fator
+     * da conta, que pode ter sido só a pergunta repetida.
+     */
+    fun matches(text: String, expected: Int, a: Int, b: Int): Boolean {
+        val nums = numbers(text)
+        if (nums.isEmpty()) return false
+        return nums.last() == expected || (expected in nums && expected != a && expected != b)
+    }
+
     fun parse(text: String): Result {
         val norm = normalize(text)
         val nums = numbers(text)
