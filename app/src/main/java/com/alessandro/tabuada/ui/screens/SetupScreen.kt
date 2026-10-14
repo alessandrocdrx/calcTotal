@@ -1,5 +1,6 @@
 package com.alessandro.tabuada.ui.screens
 
+import com.alessandro.tabuada.ui.components.icon
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -83,8 +84,9 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
     val scroll = rememberScrollState()
     LaunchedEffect(step) { scroll.animateScrollTo(0) }
 
+    var pendingRead by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { config = config.copy(inputMethod = InputMethod.VOZ); step = 3 } else voiceDenied = true
+        if (granted) { config = config.copy(inputMethod = InputMethod.VOZ, readAloud = pendingRead); step = 3 } else voiceDenied = true
     }
     val preview = remember(config, stats) {
         if (config.mode == Mode.CONTRA_O_RELOGIO) -1 else QuestionGenerator.generate(config, stats?.facts.orEmpty()).size
@@ -110,15 +112,18 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
                 }
                 else -> null
             }
-            if (label != null) {
-                Column(Modifier.padding(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (step > 0) {
+                    OutlinedButton(onClick = back, modifier = Modifier.weight(1f).height(56.dp)) { Text("← Voltar") }
+                }
+                if (label != null) {
                     Button(
                         onClick = {
                             if (step == 1) step = 2 else { vm.settings.config = config; onStart() }
                         },
                         enabled = if (step == 1) config.tables.isNotEmpty() else preview != 0,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                    ) { Text(label, style = MaterialTheme.typography.titleMedium) }
+                        modifier = Modifier.weight(2f).height(56.dp),
+                    ) { Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
                 }
             }
         },
@@ -153,16 +158,25 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
                         ChoiceCard("⌨️ Digitando", "Teclado numérico na tela.", config.inputMethod == InputMethod.TECLADO) {
                             config = config.copy(inputMethod = InputMethod.TECLADO); step = 3
                         }
-                        ChoiceCard(
-                            "🎤 Falando",
-                            "O microfone abre sozinho em cada pergunta e o cronômetro começa quando a conta aparece. " +
-                                "Fale só o número (\"cinquenta e seis\"); diga \"pular\" ou \"não sei\" para passar. O teclado continua disponível.",
-                            config.inputMethod == InputMethod.VOZ,
-                        ) {
+                        fun pickVoice(read: Boolean) {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                config = config.copy(inputMethod = InputMethod.VOZ); step = 3
-                            } else permission.launch(Manifest.permission.RECORD_AUDIO)
+                                config = config.copy(inputMethod = InputMethod.VOZ, readAloud = read); step = 3
+                            } else { pendingRead = read; permission.launch(Manifest.permission.RECORD_AUDIO) }
                         }
+                        ChoiceCard(
+                            "🎤 Falando · na hora",
+                            "Responda assim que a conta aparecer. O cronômetro começa junto com a conta.",
+                            config.inputMethod == InputMethod.VOZ && !config.readAloud,
+                        ) { pickVoice(false) }
+                        ChoiceCard(
+                            "🔊 Falando · o app lê antes",
+                            "O app lê a conta em voz alta e o cronômetro só começa quando a leitura termina.",
+                            config.inputMethod == InputMethod.VOZ && config.readAloud,
+                        ) { pickVoice(true) }
+                        Text(
+                            "Fale só o número (\"cinquenta e seis\"). Diga \"pular\" para passar. Digitar também vale.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         if (voiceDenied) Text("Sem permissão do microfone não dá para responder falando.", color = MaterialTheme.colorScheme.error)
                     }
                     else -> SummaryStep(config, onEdit = { step = it }) { config = it }
@@ -269,7 +283,14 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
             (if (config.mode.usesQuestionCount) " · ${if (config.questionCount == 0) "todas as" else config.questionCount} perguntas" else "") +
             (if (config.mode == Mode.CONTRA_O_RELOGIO) " · ${config.sprintSeconds}s" else ""),
     ) { onEdit(1) }
-    SummaryRow("Resposta", if (config.inputMethod == InputMethod.VOZ) "🎤 Falando" else "⌨️ Digitando") { onEdit(2) }
+    SummaryRow(
+        "Resposta",
+        when {
+            config.inputMethod == InputMethod.TECLADO -> "⌨️ Digitando"
+            config.readAloud -> "🔊 Falando · o app lê antes"
+            else -> "🎤 Falando · na hora"
+        },
+    ) { onEdit(2) }
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -341,13 +362,20 @@ private fun ModeCard(mode: Mode, selected: Boolean, info: String?, onClick: () -
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
         ),
     ) {
-        Column(Modifier.padding(12.dp)) {
-            mode.level?.let {
-                Text("NÍVEL $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center,
+            ) { Text(mode.icon, fontSize = 24.sp) }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                mode.level?.let {
+                    Text("NÍVEL $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+                Text(mode.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(mode.description, style = MaterialTheme.typography.bodySmall)
+                if (info != null) Text(info, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
-            Text(mode.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text(mode.description, style = MaterialTheme.typography.bodySmall)
-            if (info != null) Text(info, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text("›", fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
