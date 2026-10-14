@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,7 +20,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Testes e APK
         run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Renomear APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk tabuada.apk
       - uses: actions/upload-artifact@v4
         with:
           name: tabuada-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: tabuada.apk
+      # Na main, publica o APK solto (sem zip) numa Release.
+      # Link fixo para a mais recente:
+      # https://github.com/<dono>/<repo>/releases/latest/download/tabuada.apk
+      - name: Publicar Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Tabuada (build ${{ github.run_number }})
+          body: APK de teste gerado automaticamente a partir da main (${{ github.sha }}).
+          files: tabuada.apk
+          make_latest: true

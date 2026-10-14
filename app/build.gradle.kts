@@ -13,8 +13,19 @@ android {
         applicationId = "com.alessandro.tabuada"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0"
+    }
+
+    // Chave fixa para o APK de teste: assim cada APK novo instala por cima do
+    // anterior sem precisar desinstalar (e sem perder as estatísticas).
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
