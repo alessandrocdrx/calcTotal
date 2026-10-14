@@ -32,6 +32,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Ícone de cada modo, usado no menu e na escolha do treino. */
+val com.alessandro.tabuada.domain.Mode.icon: String
+    get() = when (this) {
+        com.alessandro.tabuada.domain.Mode.CRESCENTE -> "📈"
+        com.alessandro.tabuada.domain.Mode.DECRESCENTE -> "📉"
+        com.alessandro.tabuada.domain.Mode.CADA_TABUADA_ALEATORIA -> "🎲"
+        com.alessandro.tabuada.domain.Mode.TODAS_ALEATORIAS -> "🌀"
+        com.alessandro.tabuada.domain.Mode.SO_ERROS_EM_ORDEM -> "🩹"
+        com.alessandro.tabuada.domain.Mode.MAIS_ERRADOS_ALEATORIO -> "🎯"
+        com.alessandro.tabuada.domain.Mode.MAIS_LENTOS -> "🐢"
+        com.alessandro.tabuada.domain.Mode.TREINO_INTELIGENTE -> "🧠"
+        com.alessandro.tabuada.domain.Mode.CONTRA_O_RELOGIO -> "⏱️"
+        com.alessandro.tabuada.domain.Mode.PERSONALIZADO -> "✏️"
+    }
+
 @Composable
 fun StatTile(label: String, value: String, modifier: Modifier = Modifier, sub: String? = null) {
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {

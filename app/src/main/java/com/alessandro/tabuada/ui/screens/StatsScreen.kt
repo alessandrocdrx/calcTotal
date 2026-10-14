@@ -1,5 +1,6 @@
 package com.alessandro.tabuada.ui.screens
 
+import com.alessandro.tabuada.ui.components.icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -144,6 +145,22 @@ private fun SummaryTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
         StatTile("Tempo treinando", formatDuration(o.trainingMs), Modifier.weight(1f), "${o.daysTrained} dias")
     }
 
+    SectionTitle("Esta semana × semana passada")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val lw = s.lastWeek; val pw = s.prevWeek
+        StatTile("Contas", "${lw.attempts}", Modifier.weight(1f), "antes ${pw.attempts}")
+        StatTile("Acerto", if (lw.attempts == 0) "–" else pct(lw.accuracy), Modifier.weight(1f),
+            if (pw.attempts == 0) "antes –" else "antes ${pct(pw.accuracy)}")
+        StatTile("Tempo", secs(lw.avgTimeMs), Modifier.weight(1f), "antes ${secs(pw.avgTimeMs)}")
+    }
+
+    SectionTitle("Recordes")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatTile("Mais rápida", s.fastest?.let { secs(it.timeMs) } ?: "–", Modifier.weight(1f), s.fastest?.let { "${it.a} × ${it.b}" })
+        StatTile("Melhor sessão", if (s.bestSessionAccuracy == 0.0) "–" else pct(s.bestSessionAccuracy), Modifier.weight(1f), "10+ contas")
+        StatTile("Acertos seguidos", "${o.bestAnswerStreak}", Modifier.weight(1f), "maior sessão ${s.longestSession}")
+    }
+
     SectionTitle("O que os dados dizem")
     s.insights.forEach { Text("💡 $it", Modifier.padding(vertical = 3.dp), style = MaterialTheme.typography.bodyMedium) }
 
@@ -172,6 +189,21 @@ private fun SummaryTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
         s.byPosition.forEach { g ->
             val label = if (g.key >= 30) "31+" else "${g.key + 1}-${g.key + 10}"
             BarRow(label, g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)}", scoreColor(g.accuracy))
+        }
+    }
+
+    val modes = Mode.entries.mapNotNull { m -> s.byMode[m.name]?.takeIf { it.attempts > 0 }?.let { m to it } }
+    if (modes.isNotEmpty()) {
+        SectionTitle("Por modo de treino")
+        modes.forEach { (m, g) -> BarRow(m.icon, g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)} • ${g.attempts}", scoreColor(g.accuracy)) }
+        Text(modes.joinToString("  ") { (m, _) -> "${m.icon} ${m.title}" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    if (s.byWeekday.any { it.attempts > 0 }) {
+        SectionTitle("Dia da semana")
+        val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+        s.byWeekday.filter { it.attempts > 0 }.forEach { g ->
+            BarRow(names[g.key - 1], g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)} • ${g.attempts}", scoreColor(g.accuracy))
         }
     }
 

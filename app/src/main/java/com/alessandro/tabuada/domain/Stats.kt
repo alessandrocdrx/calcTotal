@@ -109,6 +109,16 @@ data class AllStats(
     val weakest: List<FactStats>,
     val referenceTimeMs: Long,
     val insights: List<String>,
+    /** Acerto por modo de treino (chave = Mode.name). */
+    val byMode: Map<String, GroupStats> = emptyMap(),
+    /** Seg (1) a Dom (7). */
+    val byWeekday: List<GroupStats> = emptyList(),
+    /** Últimos 7 dias × 7 dias anteriores. */
+    val lastWeek: GroupStats = GroupStats(0, 0, 0, 0),
+    val prevWeek: GroupStats = GroupStats(0, 0, 0, 0),
+    val fastest: AnswerEntity? = null,
+    val bestSessionAccuracy: Double = 0.0,
+    val longestSession: Int = 0,
 )
 
 object StatsCalculator {
@@ -211,9 +221,18 @@ object StatsCalculator {
             mastered = facts.values.count { it.mastery == Mastery.DOMINADO },
         )
 
+        val week = { from: Long, to: Long -> answers.filter { a -> dateOf(a.timestamp).let { it.isAfter(today.minusDays(from)) && !it.isAfter(today.minusDays(to)) } } }
         val stats = AllStats(
             overview, facts, tables, multipliers, days, byHour, byInput, byPosition,
             confusions, strongest, weakest, referenceTime, emptyList(),
+            byMode = answers.groupBy { it.mode }.mapValues { (_, l) -> group(l, 0) },
+            byWeekday = answers.groupBy { dateOf(it.timestamp).dayOfWeek.value }
+                .let { m -> (1..7).map { d -> group(m[d].orEmpty(), d) } },
+            lastWeek = group(week(7, 0), 0),
+            prevWeek = group(week(14, 7), 0),
+            fastest = answers.filter { it.correct && it.timeMs > 0 }.minByOrNull { it.timeMs },
+            bestSessionAccuracy = sessions.filter { it.answered >= 10 }.maxOfOrNull { it.correctCount.toDouble() / it.answered } ?: 0.0,
+            longestSession = sessions.maxOfOrNull { it.answered } ?: 0,
         )
         return stats.copy(insights = insights(stats))
     }

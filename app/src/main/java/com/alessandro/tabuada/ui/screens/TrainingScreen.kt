@@ -1,7 +1,6 @@
 package com.alessandro.tabuada.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -87,17 +85,7 @@ fun TrainingScreen(onFinished: (Long) -> Unit, vm: TrainingViewModel = viewModel
         )
     }
 
-    // A tela inteira pisca verde no acerto e vermelho no erro.
-    val fbNow = st.feedback.takeIf { st.phase == Phase.FEEDBACK }
-    val bg by animateColorAsState(
-        when {
-            fbNow == null -> MaterialTheme.colorScheme.surface
-            fbNow.correct -> Good.copy(alpha = 0.28f).compositeOver(MaterialTheme.colorScheme.surface)
-            else -> Bad.copy(alpha = 0.28f).compositeOver(MaterialTheme.colorScheme.surface)
-        },
-        label = "fundo",
-    )
-    Surface(Modifier.fillMaxSize(), color = bg) {
+    Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
             when (st.phase) {
                 Phase.LOADING, Phase.FINISHED -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -173,8 +161,8 @@ private fun ColumnScope.TrainingContent(st: TrainingUiState, vm: TrainingViewMod
                 .background(
                     when {
                         fb == null -> MaterialTheme.colorScheme.surfaceVariant
-                        fb.correct -> Good.copy(alpha = 0.2f)
-                        else -> Bad.copy(alpha = 0.2f)
+                        fb.correct -> Good.copy(alpha = 0.12f)
+                        else -> Bad.copy(alpha = 0.12f)
                     }
                 )
                 .padding(horizontal = 32.dp, vertical = 4.dp),
@@ -218,18 +206,17 @@ private fun ColumnScope.TrainingContent(st: TrainingUiState, vm: TrainingViewMod
 private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clickable { vm.continueNow() },
-        colors = CardDefaults.cardColors(containerColor = (if (fb.correct) Good else Bad).copy(alpha = 0.15f)),
+        colors = CardDefaults.cardColors(containerColor = (if (fb.correct) Good else Bad).copy(alpha = 0.10f)),
     ) {
         Column(Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (fb.correct) "✓" else "✗", color = if (fb.correct) Good else Bad, fontSize = 72.sp, fontWeight = FontWeight.Black)
             Text(
                 when {
-                    fb.correct -> "ACERTOU! ${secs(fb.timeMs)}"
-                    fb.timedOut -> "TEMPO ESGOTADO!"
-                    fb.skipped -> "PULOU"
-                    else -> "ERROU!"
+                    fb.correct -> "✓  Acertou · ${secs(fb.timeMs)}"
+                    fb.timedOut -> "⏱  Tempo esgotado"
+                    fb.skipped -> "→  Pulou"
+                    else -> "✗  Errou"
                 },
-                color = if (fb.correct) Good else Bad, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium,
+                color = if (fb.correct) Good else Bad, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
             )
             if (!fb.correct) {
                 Text("${fb.fact.label} = ${fb.fact.answer}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
