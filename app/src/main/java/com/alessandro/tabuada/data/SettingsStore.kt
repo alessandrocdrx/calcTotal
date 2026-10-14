@@ -58,6 +58,10 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean("sounds", true)
         set(v) = prefs.edit().putBoolean("sounds", v).apply()
 
+    var errorSound: Boolean
+        get() = prefs.getBoolean("errorSound", true)
+        set(v) = prefs.edit().putBoolean("errorSound", v).apply()
+
     var vibration: Boolean
         get() = prefs.getBoolean("vibration", true)
         set(v) = prefs.edit().putBoolean("vibration", v).apply()
