@@ -18,7 +18,7 @@ class VoiceInput(private val context: Context) {
         fun onReady()
         fun onSpeechBegin()
         fun onLevel(rmsDb: Float)
-        fun onPartial(text: String)
+        fun onPartial(alternatives: List<String>)
         fun onFinal(alternatives: List<String>)
         /** [retryable] = silêncio/não entendeu; o resto são erros de permissão/serviço. */
         fun onError(code: Int, retryable: Boolean)
@@ -55,7 +55,8 @@ class VoiceInput(private val context: Context) {
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
                     val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                    list.firstOrNull()?.takeIf { it.isNotBlank() }?.let { listener?.onPartial(it) }
+                    val texts = list.filter { it.isNotBlank() }
+                    if (texts.isNotEmpty()) listener?.onPartial(texts)
                 }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
@@ -69,10 +70,12 @@ class VoiceInput(private val context: Context) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            // O modelo online do Google erra bem menos números curtos que o offline.
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            // 600 ms cortava a fala no meio ("cinquenta e…"); a resposta certa já é aceita no parcial.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         }
         runCatching {

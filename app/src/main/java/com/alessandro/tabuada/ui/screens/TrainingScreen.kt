@@ -171,6 +171,7 @@ private fun ColumnScope.TrainingContent(st: TrainingUiState, vm: TrainingViewMod
                 fb != null && fb.given != null -> fb.given.toString()
                 fb != null -> "—"
                 st.typed.isNotEmpty() -> st.typed
+                st.voice.heard != null -> st.voice.heard.toString()
                 else -> "?"
             }
             Text(shown, fontSize = 52.sp, fontWeight = FontWeight.Bold)

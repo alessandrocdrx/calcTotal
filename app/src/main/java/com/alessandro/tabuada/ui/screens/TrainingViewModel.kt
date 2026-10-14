@@ -45,6 +45,8 @@ data class VoiceUi(
     val speaking: Boolean = false,
     val level: Float = 0f,
     val partial: String = "",
+    /** Número entendido até agora, mostrado grande para conferir o que foi ouvido. */
+    val heard: Int? = null,
     val message: String = "",
     val needsTap: Boolean = false,
 )
@@ -202,7 +204,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
                 typed = "",
                 elapsedMs = 0,
                 feedback = null,
-                voice = it.voice.copy(partial = "", needsTap = false, message = if (it.voice.enabled) "" else it.voice.message),
+                voice = it.voice.copy(partial = "", heard = null, needsTap = false, message = if (it.voice.enabled) "" else it.voice.message),
             )
         }
         val f = next.first
@@ -235,6 +237,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         val st = _state.value
         if (st.phase != Phase.QUESTION || st.typed.length >= 3) return
         if (!timerRunning) beginTiming() // usuário respondeu antes da leitura terminar
+        if (st.typed.isEmpty() && useVoice) voice.cancel() // começou a digitar: o teclado assume
         val typed = st.typed + d
         _state.update { it.copy(typed = typed) }
         val expected = st.fact?.answer ?: return
@@ -270,21 +273,29 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         _state.update { it.copy(voice = it.voice.copy(level = ((rmsDb + 2f) / 12f).coerceIn(0f, 1f))) }
     }
 
-    override fun onPartial(text: String) {
-        if (_state.value.phase != Phase.QUESTION) return
-        _state.update { it.copy(voice = it.voice.copy(partial = text)) }
+    override fun onPartial(alternatives: List<String>) {
+        if (_state.value.phase != Phase.QUESTION || _state.value.typed.isNotEmpty()) return
         val expected = _state.value.fact?.answer ?: return
-        // Resposta certa no parcial: aceita na hora (mais justo com o tempo).
-        val r = NumberParser.parse(text)
-        if (r is NumberParser.Result.Number && r.value == expected) {
+        val numbers = alternatives.map { it to NumberParser.parse(it) }
+        // Resposta certa em qualquer alternativa do parcial: aceita na hora (mais justo com o tempo).
+        numbers.firstOrNull { (_, r) -> r is NumberParser.Result.Number && r.value == expected }?.let { (text, _) ->
             voice.cancel()
-            submit(r.value, InputMethod.VOZ, transcript = text)
+            submit(expected, InputMethod.VOZ, transcript = text)
+            return
         }
+        val heard = numbers.firstNotNullOfOrNull { (_, r) -> (r as? NumberParser.Result.Number)?.value }
+        _state.update { it.copy(voice = it.voice.copy(partial = alternatives.first(), heard = heard)) }
     }
 
     override fun onFinal(alternatives: List<String>) {
         if (_state.value.phase != Phase.QUESTION) return
+        if (_state.value.typed.isNotEmpty()) return
         _state.update { it.copy(voice = it.voice.copy(listening = false)) }
+        // Se alguma alternativa for a resposta certa, fica com ela (o reconhecedor às vezes põe a certa em 2º).
+        val expected = _state.value.fact?.answer
+        alternatives.firstOrNull { (NumberParser.parse(it) as? NumberParser.Result.Number)?.value == expected }?.let {
+            submit(expected, InputMethod.VOZ, transcript = it); return
+        }
         for (alt in alternatives) {
             when (val r = NumberParser.parse(alt)) {
                 is NumberParser.Result.Number -> { submit(r.value, InputMethod.VOZ, transcript = alt); return }
@@ -310,6 +321,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
     }
 
     private fun relisten() {
+        _state.update { it.copy(voice = it.voice.copy(heard = null)) }
         voiceAttempts++
         silentRestarts++
         if (silentRestarts > 6) {
