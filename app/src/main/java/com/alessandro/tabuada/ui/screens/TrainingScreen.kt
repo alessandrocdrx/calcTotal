@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,13 @@ fun TrainingScreen(onFinished: (Long) -> Unit, vm: TrainingViewModel = viewModel
     var confirmQuit by remember { mutableStateOf(false) }
 
     LaunchedEffect(finished) { finished?.let(onFinished) }
+
+    // Mantém a tela acesa durante o treino (na voz ninguém toca na tela).
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
