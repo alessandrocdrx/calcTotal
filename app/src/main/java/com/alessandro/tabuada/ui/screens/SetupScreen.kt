@@ -274,7 +274,6 @@ private fun TablesStep(config: TrainingConfig, onChange: (TrainingConfig) -> Uni
 
 @Composable
 private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange: (TrainingConfig) -> Unit) {
-    var more by rememberSaveable { mutableStateOf(false) }
     Title("Tudo pronto")
     val tables = if (config.tables.size == 10) "todas" else config.tables.sorted().joinToString(", ")
     SummaryRow("Treino", config.mode.title) { onEdit(0) }
@@ -295,14 +294,12 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            Row(Modifier.fillMaxWidth().clickable { more = !more }.padding(vertical = 8.dp)) {
-                Text(if (more) "▾ Mais opções" else "▸ Mais opções", fontWeight = FontWeight.SemiBold)
-            }
-            if (more) {
-                ToggleRow("Ler a pergunta em voz alta", "O cronômetro começa ao terminar a leitura", config.readAloud) {
-                    onChange(config.copy(readAloud = it))
-                }
+            run {
+                // Na voz, ler ou não a pergunta já foi escolhido no passo "Resposta".
                 if (config.inputMethod == InputMethod.TECLADO) {
+                    ToggleRow("Ler a pergunta em voz alta", "O cronômetro começa ao terminar a leitura", config.readAloud) {
+                        onChange(config.copy(readAloud = it))
+                    }
                     ToggleRow("Confirmar sozinho", "Envia assim que digitar a quantidade de dígitos da resposta", config.autoConfirm) {
                         onChange(config.copy(autoConfirm = it))
                     }
