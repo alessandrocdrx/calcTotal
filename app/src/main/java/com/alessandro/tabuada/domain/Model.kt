@@ -23,7 +23,17 @@ enum class Mode(
     val usesQuestionCount: Boolean,
     /** Modos que dependem do histórico de respostas. */
     val needsHistory: Boolean = false,
+    /** Falso nos modos que montam as contas sozinhos (pulam o passo "Tabuadas"). */
+    val usesTables: Boolean = true,
 ) {
+    TREINO_DO_DIA(
+        null, "Treino do dia",
+        "O caminho para dominar tudo: revisões no momento certo, poucas contas novas por vez com dicas, e tudo misturado.", false, usesTables = false,
+    ),
+    DIAGNOSTICO(
+        null, "Diagnóstico",
+        "As 55 contas diferentes, uma vez cada, para descobrir o que você já sabe de cor (3 a 5 min).", false, usesTables = false,
+    ),
     CRESCENTE(
         1, "Em ordem: 1 → 10",
         "Tabuada por tabuada, do 1 ao 10, multiplicando de 1 a 10.", false,

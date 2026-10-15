@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.alessandro.tabuada.reminder.Reminder
 import com.alessandro.tabuada.ui.components.SectionTitle
 import kotlinx.coroutines.launch
 
@@ -52,6 +53,14 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
     var errorSound by remember { mutableStateOf(settings.errorSound) }
     var vibration by remember { mutableStateOf(settings.vibration) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var reminderOn by remember { mutableStateOf(settings.reminderOn && Reminder.hasPermission(context)) }
+    var reminderHour by remember { mutableIntStateOf(settings.reminderHour) }
+    val requestNotif = rememberNotificationRequest { ok ->
+        reminderOn = ok
+        settings.reminderOn = ok
+        Reminder.schedule(context)
+        if (!ok) Toast.makeText(context, "Sem permissão de notificação. Libere nas configurações do Android.", Toast.LENGTH_LONG).show()
+    }
 
     Scaffold(
         topBar = {
@@ -68,8 +77,24 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
                     FilterChip(selected = goal == g, onClick = { goal = g; settings.dailyGoal = g }, label = { Text("$g") })
                 }
             }
-            SectionTitle("Durante o treino")
-            SectionTitle("Efeitos")
+            SectionTitle("Lembrete diário")
+            ToggleRow("Avisar quando houver revisões", "Só avisa nos dias com algo para revisar", reminderOn) { on ->
+                if (on && !Reminder.hasPermission(context)) requestNotif()
+                else { reminderOn = on; settings.reminderOn = on; Reminder.schedule(context) }
+            }
+            if (reminderOn) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(7, 12, 17, 19, 20, 21).forEach { h ->
+                        FilterChip(
+                            selected = reminderHour == h,
+                            onClick = { reminderHour = h; settings.reminderHour = h; Reminder.schedule(context) },
+                            label = { Text("${h}h") },
+                        )
+                    }
+                }
+            }
+
+            SectionTitle("Efeitos durante o treino")
             ToggleRow("Som ao acertar", "Plim curto e baixo", sounds) { sounds = it; settings.sounds = it }
             ToggleRow("Som ao errar", "Duas notas suaves", errorSound) { errorSound = it; settings.errorSound = it }
             ToggleRow("Vibrar ao errar", null, vibration) { vibration = it; settings.vibration = it }

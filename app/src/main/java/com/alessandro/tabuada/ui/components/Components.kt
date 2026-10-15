@@ -19,6 +19,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +37,8 @@ import androidx.compose.ui.unit.sp
 /** Ícone de cada modo, usado no menu e na escolha do treino. */
 val com.alessandro.tabuada.domain.Mode.icon: String
     get() = when (this) {
+        com.alessandro.tabuada.domain.Mode.TREINO_DO_DIA -> "🌱"
+        com.alessandro.tabuada.domain.Mode.DIAGNOSTICO -> "🩺"
         com.alessandro.tabuada.domain.Mode.CRESCENTE -> "📈"
         com.alessandro.tabuada.domain.Mode.DECRESCENTE -> "📉"
         com.alessandro.tabuada.domain.Mode.CADA_TABUADA_ALEATORIA -> "🎲"
@@ -52,10 +56,20 @@ fun StatTile(label: String, value: String, modifier: Modifier = Modifier, sub: S
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(12.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            FitText(value, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
             if (sub != null) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** Texto de uma linha que diminui a fonte até caber (números grandes em telas pequenas ou fonte grande). */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
+    var scale by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    Text(
+        text, modifier, style = style.copy(fontSize = style.fontSize * scale), maxLines = 1, softWrap = false,
+        onTextLayout = { if (it.didOverflowWidth && scale > 0.5f) scale *= 0.9f },
+    )
 }
 
 @Composable
@@ -68,9 +82,9 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 /** Linha "rótulo | barra | valor". */
 @Composable
-fun BarRow(label: String, fraction: Float, value: String, color: Color, modifier: Modifier = Modifier) {
+fun BarRow(label: String, fraction: Float, value: String, color: Color, modifier: Modifier = Modifier, labelWidth: Int = 56) {
     Row(modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(label, Modifier.width(labelWidth.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false)
         LinearProgressIndicator(
             progress = { fraction.coerceIn(0f, 1f) },
             modifier = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)),
@@ -154,7 +168,10 @@ fun ColumnChart(values: List<Float>, labels: List<String>, color: Color, modifie
         }
         Row(Modifier.fillMaxWidth()) {
             labels.forEach {
-                Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, fontSize = 9.sp)
+                Text(
+                    it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                    fontSize = 9.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                )
             }
         }
     }

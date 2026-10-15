@@ -1,5 +1,6 @@
 package com.alessandro.tabuada.domain
 
+import java.time.LocalDate
 import kotlin.random.Random
 
 object QuestionGenerator {
@@ -12,7 +13,36 @@ object QuestionGenerator {
         stats: Map<Fact, FactStats>,
         now: Long = System.currentTimeMillis(),
         random: Random = Random.Default,
-    ): List<Fact> {
+        memory: Map<Fact, Memory> = emptyMap(),
+        today: LocalDate = LocalDate.now(),
+    ): List<Fact> = plan(config, stats, now, random, memory, today).map { it.fact }
+
+    /** Como [generate], mas diz quais contas são novas (apresentadas com dica antes de perguntar). */
+    fun plan(
+        config: TrainingConfig,
+        stats: Map<Fact, FactStats>,
+        now: Long = System.currentTimeMillis(),
+        random: Random = Random.Default,
+        memory: Map<Fact, Memory> = emptyMap(),
+        today: LocalDate = LocalDate.now(),
+    ): List<PlanItem> {
+        when (config.mode) {
+            Mode.TREINO_DO_DIA -> {
+                val mem = Fact.ALL.associateWith { memory[it] ?: Memory(it) }
+                return Learning.dailyPlan(mem, today, random = random).items
+            }
+            Mode.DIAGNOSTICO -> return Learning.interleave(
+                Learning.UNIQUE.shuffled(random).map { f ->
+                    // sorteia a ordem dos fatores para não viciar em "a × b"
+                    PlanItem(if (random.nextBoolean()) f else Learning.partner(f), PlanKind.REVISAO)
+                },
+            )
+            else -> Unit
+        }
+        return facts(config, stats, now, random).map { PlanItem(it, PlanKind.REVISAO) }
+    }
+
+    private fun facts(config: TrainingConfig, stats: Map<Fact, FactStats>, now: Long, random: Random): List<Fact> {
         val selected = config.selectedFacts()
         val selectedSet = selected.toSet()
         val limit = { list: List<Fact> ->
@@ -64,6 +94,8 @@ object QuestionGenerator {
                     addAll(batch)
                 }
             }
+
+            Mode.TREINO_DO_DIA, Mode.DIAGNOSTICO -> emptyList() // tratados em plan()
 
             Mode.PERSONALIZADO -> config.customFacts.filter { it in selectedSet || config.tables.isEmpty() }
                 .ifEmpty { config.customFacts }

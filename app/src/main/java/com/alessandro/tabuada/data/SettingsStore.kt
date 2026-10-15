@@ -65,4 +65,17 @@ class SettingsStore(context: Context) {
     var vibration: Boolean
         get() = prefs.getBoolean("vibration", true)
         set(v) = prefs.edit().putBoolean("vibration", v).apply()
+
+    /** Lembrete diário das revisões. */
+    var reminderOn: Boolean
+        get() = prefs.getBoolean("reminderOn", true)
+        set(v) = prefs.edit().putBoolean("reminderOn", v).apply()
+
+    var reminderHour: Int
+        get() = prefs.getInt("reminderHour", 19)
+        set(v) = prefs.edit().putInt("reminderHour", v).apply()
+
+    var reminderInviteDismissed: Boolean
+        get() = prefs.getBoolean("reminderInviteDismissed", false)
+        set(v) = prefs.edit().putBoolean("reminderInviteDismissed", v).apply()
 }
