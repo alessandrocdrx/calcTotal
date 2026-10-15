@@ -48,4 +48,16 @@ class NumberParserTest {
         assertTrue(NumberParser.matches("cinquenta e 6", 56, 7, 8))
         assertFalse(NumberParser.matches("sete vezes oito", 7, 1, 7))
     }
+
+    @Test fun `erro cravado no meio da fala`() {
+        assertEquals(15, NumberParser.wrongSoFar("15", 21, 3, 7))
+        assertEquals(15, NumberParser.wrongSoFar("quinze", 21, 3, 7))
+        assertEquals(null, NumberParser.wrongSoFar("vinte", 21, 3, 7)) // pode virar vinte e um
+        assertEquals(null, NumberParser.wrongSoFar("20", 21, 3, 7))
+        assertEquals(30, NumberParser.wrongSoFar("trinta", 21, 3, 7))
+        assertEquals(null, NumberParser.wrongSoFar("três", 21, 3, 7)) // fator: pode ser a pergunta
+        assertEquals(null, NumberParser.wrongSoFar("vinte e um", 21, 3, 7))
+        assertEquals(null, NumberParser.wrongSoFar("cem", 100, 10, 10))
+        assertEquals(null, NumberParser.wrongSoFar("", 21, 3, 7))
+    }
 }
