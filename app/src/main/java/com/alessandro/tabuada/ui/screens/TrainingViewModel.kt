@@ -14,6 +14,7 @@ import com.alessandro.tabuada.domain.Tips
 import com.alessandro.tabuada.domain.Mode
 import com.alessandro.tabuada.domain.NumberParser
 import com.alessandro.tabuada.domain.QuestionGenerator
+import com.alessandro.tabuada.domain.Shuffle
 import com.alessandro.tabuada.domain.StatsCalculator
 import com.alessandro.tabuada.domain.TrainingConfig
 import com.alessandro.tabuada.domain.averageOrZero
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 /** INTRO = apresentação de uma conta nova (com dica) antes de perguntá-la. */
 enum class Phase { LOADING, EMPTY, INTRO, QUESTION, FEEDBACK, PAUSED, FINISHED }
@@ -145,7 +147,10 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         val answers = repo.answers()
         val stats = StatsCalculator.factStats(answers)
         val memory = Learning.replay(answers)
-        val plan = QuestionGenerator.plan(config, stats, memory = memory)
+        // Contas da última sessão neste modo: jogar de novo não repete o começo nem a seleção.
+        val lastSession = answers.filter { it.mode == config.mode.name }.maxByOrNull { it.timestamp }?.sessionId
+        val recent = answers.filter { it.sessionId == lastSession && !it.isRetry }.sortedBy { it.timestamp }.map { Fact(it.a, it.b) }
+        val plan = QuestionGenerator.plan(config, stats, memory = memory, recent = recent)
         val facts = plan.filter { !it.intro }.map { it.fact }
         if (facts.isEmpty()) {
             _state.update {
@@ -448,9 +453,10 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             if (n < 2) {
                 retries[fact] = n + 1
                 // No treino do dia a conta errada volta logo (3 perguntas depois): recuperar de novo
-                // pouco depois do erro fixa a forma certa. Nos outros modos, vai para o fim.
-                if (config.mode == Mode.TREINO_DO_DIA) queue.add(minOf(3, queue.size), QItem(fact, isRetry = true))
-                else queue.addLast(QItem(fact, isRetry = true))
+                // pouco depois do erro fixa a forma certa. Nos outros modos, volta mais adiante, em
+                // posição sorteada (nunca logo em seguida), para não virar um bloco de erros no fim.
+                val at = if (config.mode == Mode.TREINO_DO_DIA) minOf(3, queue.size) else Shuffle.retryIndex(queue.size, Random.Default)
+                queue.add(at, QItem(fact, isRetry = true))
             }
         }
 

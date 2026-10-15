@@ -157,8 +157,10 @@ object Learning {
         today: LocalDate,
         size: Int = SESSION_SIZE,
         random: Random = Random.Default,
+        avoidOpening: Set<Fact> = emptySet(),
     ): DailyPlan {
-        val due = mem.values.filter { it.isDue(today) }
+        // embaralha antes de ordenar: empates (mesma caixa e data) não saem sempre na mesma ordem
+        val due = mem.values.shuffled(random).filter { it.isDue(today) }
             .sortedWith(compareBy<Memory> { it.box }.thenBy { it.due }.thenByDescending { it.lapses })
         val reviews = due.take(size).map { PlanItem(it.fact, PlanKind.REVISAO) }
 
@@ -172,11 +174,13 @@ object Learning {
             .take((size - reviews.size - newFacts.size * 3).coerceAtMost(size / 4))
             .map { PlanItem(it.fact, PlanKind.REFORCO) }
 
-        var seq = interleave((reviews + reinforcements).shuffled(random))
+        var seq = Shuffle.mix(reviews + reinforcements, random, avoidOpening = avoidOpening) { it.fact }
         // Cada conta nova: apresentação + 3 perguntas espaçadas (logo depois, +2, +5).
+        // A primeira entra entre a 1ª e a 3ª posição, para o treino não começar sempre igual.
+        val offset = if (seq.isEmpty()) 0 else random.nextInt(0, minOf(3, seq.size + 1))
         newFacts.forEachIndexed { i, f ->
             val p = partner(f)
-            val start = (i * 3).coerceAtMost(seq.size)
+            val start = (i * 3 + offset).coerceAtMost(seq.size)
             val list = seq.toMutableList()
             list.add(start, PlanItem(f, PlanKind.NOVA, intro = true))
             list.add((start + 2).coerceAtMost(list.size), PlanItem(if (f.a != f.b) p else f, PlanKind.NOVA))
@@ -196,18 +200,6 @@ object Learning {
                 seq = list
             }
         return DailyPlan(seq, due = due.size, new = newFacts.size)
-    }
-
-    /** Reordena para evitar a mesma tabuada (ou a mesma conta) duas vezes seguidas. */
-    fun interleave(items: List<PlanItem>): List<PlanItem> {
-        val pool = items.toMutableList()
-        val out = mutableListOf<PlanItem>()
-        while (pool.isNotEmpty()) {
-            val last = out.lastOrNull()?.fact
-            val i = pool.indexOfFirst { last == null || (it.fact.a != last.a && it.fact.b != last.b && it.fact != partner(last)) }
-            out += pool.removeAt(if (i >= 0) i else 0)
-        }
-        return out
     }
 
     /** Contas a revisar em cada um dos próximos [days] dias (índice 0 = hoje, inclui atrasadas). */

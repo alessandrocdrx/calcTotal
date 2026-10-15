@@ -101,7 +101,7 @@ class LearningTest {
 
     @Test fun `intercala sem repetir tabuada em sequencia quando possivel`() {
         val items = listOf(Fact(2, 3), Fact(2, 4), Fact(2, 5), Fact(6, 7), Fact(8, 9), Fact(3, 9)).map { PlanItem(it, PlanKind.REVISAO) }
-        val out = Learning.interleave(items).map { it.fact }
+        val out = Shuffle.mix(items, Random(1)) { it.fact }.map { it.fact }
         out.zipWithNext().forEach { (x, y) -> assertFalse("$x seguido de $y", x.a == y.a) }
     }
 

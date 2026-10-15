@@ -326,7 +326,11 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
                     }
                 }
                 if (config.mode != Mode.CONTRA_O_RELOGIO && config.mode != Mode.DIAGNOSTICO) {
-                    ToggleRow("Refazer os erros no final", "Cada conta errada volta até 2 vezes no fim da sessão", config.repeatMistakes) {
+                    ToggleRow(
+                        "Refazer os erros",
+                        if (config.mode == Mode.TREINO_DO_DIA) "A conta errada volta 3 perguntas depois" else "Cada conta errada volta até 2 vezes, mais adiante",
+                        config.repeatMistakes,
+                    ) {
                         onChange(config.copy(repeatMistakes = it))
                     }
                 }
