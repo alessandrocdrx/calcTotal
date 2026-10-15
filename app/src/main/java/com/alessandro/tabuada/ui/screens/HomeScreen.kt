@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.heightIn
@@ -98,13 +97,6 @@ fun HomeScreen(
                 actions = { IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Ajustes") } },
             )
         },
-        bottomBar = {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                OutlinedButton(onClick = onTrain, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text("Escolher outro treino", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-        },
     ) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
@@ -163,6 +155,21 @@ fun HomeScreen(
                         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(sub, style = MaterialTheme.typography.labelMedium, color = Color(0xFF5E5A6B))
                     }
+                }
+            }
+
+            // Segunda ação mais usada: escolher o treino. Cartão com cara de botão, logo abaixo do principal.
+            Card(
+                Modifier.fillMaxWidth().clickable(onClick = onTrain),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🧭", fontSize = 30.sp)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text("Escolher outro treino", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Misturado, em ordem, contra o relógio e mais", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Text("›", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
 

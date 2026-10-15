@@ -15,9 +15,14 @@ object QuestionGenerator {
         random: Random = Random.Default,
         memory: Map<Fact, Memory> = emptyMap(),
         today: LocalDate = LocalDate.now(),
-    ): List<Fact> = plan(config, stats, now, random, memory, today).map { it.fact }
+        recent: List<Fact> = emptyList(),
+    ): List<Fact> = plan(config, stats, now, random, memory, today, recent).map { it.fact }
 
-    /** Como [generate], mas diz quais contas são novas (apresentadas com dica antes de perguntar). */
+    /**
+     * Como [generate], mas diz quais contas são novas (apresentadas com dica antes de perguntar).
+     * [recent] são as contas da última sessão no mesmo modo, na ordem em que vieram: jogar de novo
+     * não começa igual e, quando há limite de perguntas, traz primeiro as que ficaram de fora.
+     */
     fun plan(
         config: TrainingConfig,
         stats: Map<Fact, FactStats>,
@@ -25,29 +30,35 @@ object QuestionGenerator {
         random: Random = Random.Default,
         memory: Map<Fact, Memory> = emptyMap(),
         today: LocalDate = LocalDate.now(),
+        recent: List<Fact> = emptyList(),
     ): List<PlanItem> {
+        val opening = recent.take(Shuffle.OPENING).toSet()
         when (config.mode) {
             Mode.TREINO_DO_DIA -> {
                 val mem = Fact.ALL.associateWith { memory[it] ?: Memory(it) }
-                return Learning.dailyPlan(mem, today, random = random).items
+                return Learning.dailyPlan(mem, today, random = random, avoidOpening = opening).items
             }
-            Mode.DIAGNOSTICO -> return Learning.interleave(
-                Learning.UNIQUE.shuffled(random).map { f ->
+            Mode.DIAGNOSTICO -> return Shuffle.mix(
+                Learning.UNIQUE.map { f ->
                     // sorteia a ordem dos fatores para não viciar em "a × b"
                     PlanItem(if (random.nextBoolean()) f else Learning.partner(f), PlanKind.REVISAO)
                 },
-            )
+                random, avoidOpening = opening + opening.map(Learning::partner),
+            ) { it.fact }
             else -> Unit
         }
-        return facts(config, stats, now, random).map { PlanItem(it, PlanKind.REVISAO) }
+        return facts(config, stats, now, random, recent).map { PlanItem(it, PlanKind.REVISAO) }
     }
 
-    private fun facts(config: TrainingConfig, stats: Map<Fact, FactStats>, now: Long, random: Random): List<Fact> {
+    private fun facts(config: TrainingConfig, stats: Map<Fact, FactStats>, now: Long, random: Random, recent: List<Fact>): List<Fact> {
         val selected = config.selectedFacts()
         val selectedSet = selected.toSet()
+        val recentSet = recent.toSet()
+        val opening = recent.take(Shuffle.OPENING).toSet()
         val limit = { list: List<Fact> ->
             if (config.questionCount > 0) list.take(config.questionCount) else list
         }
+        val mix = { list: List<Fact> -> Shuffle.facts(list, random, avoidOpening = opening) }
         return when (config.mode) {
             Mode.CRESCENTE -> selected
 
@@ -55,11 +66,19 @@ object QuestionGenerator {
                 (config.maxMultiplier downTo config.minMultiplier).map { b -> Fact(a, b) }
             }
 
-            Mode.CADA_TABUADA_ALEATORIA -> config.tables.shuffled(random).flatMap { a ->
-                (config.minMultiplier..config.maxMultiplier).map { b -> Fact(a, b) }.shuffled(random)
+            Mode.CADA_TABUADA_ALEATORIA -> {
+                // a tabuada que abriu a última vez não abre de novo
+                var order = config.tables.shuffled(random)
+                val lastFirst = recent.firstOrNull()?.a
+                if (order.size > 1 && order.first() == lastFirst) order = order.drop(1) + order.first()
+                val out = mutableListOf<Fact>()
+                order.forEach { a ->
+                    out += Shuffle.facts((config.minMultiplier..config.maxMultiplier).map { b -> Fact(a, b) }, random, before = out.takeLast(2), avoidOpening = opening)
+                }
+                out
             }
 
-            Mode.TODAS_ALEATORIAS -> limit(selected.shuffled(random))
+            Mode.TODAS_ALEATORIAS -> mix(Shuffle.pick(selected, config.questionCount, random, recentSet))
 
             Mode.SO_ERROS_EM_ORDEM -> selected.filter { f ->
                 val s = stats[f] ?: return@filter false
@@ -69,29 +88,29 @@ object QuestionGenerator {
             Mode.MAIS_ERRADOS_ALEATORIO -> {
                 val candidates = selected.mapNotNull { stats[it] }.filter { it.wrong > 0 }
                     .sortedWith(compareByDescending<FactStats> { it.wrong }.thenBy { it.accuracy })
-                limit(candidates.map { it.fact }).shuffled(random)
+                mix(limit(candidates.map { it.fact }))
             }
 
             Mode.MAIS_LENTOS -> {
                 val candidates = selected.mapNotNull { stats[it] }.filter { it.avgTimeMs > 0 }
                     .sortedByDescending { it.avgTimeMs }
-                limit(candidates.map { it.fact }).shuffled(random)
+                mix(limit(candidates.map { it.fact }))
             }
 
             Mode.TREINO_INTELIGENTE -> {
                 val reference = stats.values.map { it.avgTimeMs }.filter { it > 0 }.median()
                 val weights = selected.associateWith { f -> smartWeight(stats[f], reference, now) }
                 val count = if (config.questionCount > 0) config.questionCount else selected.size
-                weightedSample(weights, count.coerceAtMost(selected.size), random)
+                // quem saiu da última vez pesa menos, para variar ao jogar de novo
+                val w = if (count < selected.size) weights.mapValues { (f, v) -> if (f in recentSet) v * 0.5 else v } else weights
+                mix(weightedSample(w, count.coerceAtMost(selected.size), random))
             }
 
             Mode.CONTRA_O_RELOGIO -> buildList {
                 if (selected.isEmpty()) return@buildList
                 while (size < SPRINT_POOL) {
-                    var batch = selected.shuffled(random)
-                    // evita repetir a mesma conta em sequência entre um lote e outro
-                    if (isNotEmpty() && batch.size > 1 && batch.first() == last()) batch = batch.drop(1) + batch.first()
-                    addAll(batch)
+                    // cada lote tem todas as contas uma vez, emendado sem repetir com o anterior
+                    addAll(Shuffle.facts(selected, random, before = takeLast(2), avoidOpening = if (isEmpty()) opening else emptySet()))
                 }
             }
 
@@ -99,7 +118,7 @@ object QuestionGenerator {
 
             Mode.PERSONALIZADO -> config.customFacts.filter { it in selectedSet || config.tables.isEmpty() }
                 .ifEmpty { config.customFacts }
-                .shuffled(random)
+                .let(mix)
         }
     }
 

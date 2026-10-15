@@ -89,6 +89,22 @@ open class ScreensTest {
         capture("06_escolha_pronto")
     }
 
+    @Test fun misturar_as_tabuadas_no_resumo() {
+        launch()
+        rule.waitText("Escolher outro treino")
+        rule.click("Escolher outro treino")
+        rule.waitText("Qual treino?")
+        rule.click("Uma tabuada de cada vez")
+        rule.click("Próximo →")
+        rule.click("⌨️ Digitando")
+        rule.waitText("Misturar as tabuadas")
+        capture("06b_resumo_sem_mistura")
+        rule.click("Misturar as tabuadas")
+        rule.waitText("Tabuadas misturadas")
+        rule.waitText("todas as perguntas")
+        capture("06c_resumo_misturado")
+    }
+
     @Test fun treino_do_dia_apresentacao_e_erro_com_dica() {
         startWith(TrainingConfig(mode = Mode.TREINO_DO_DIA, inputMethod = InputMethod.TECLADO))
         rule.waitText("Conta nova")
