@@ -316,6 +316,17 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
             run {
+                // Liga/desliga a mistura sem voltar ao passo "Nível" (os dois modos só diferem nisso).
+                if (config.mode == Mode.CADA_TABUADA_ALEATORIA || config.mode == Mode.TODAS_ALEATORIAS) {
+                    val mixed = config.mode == Mode.TODAS_ALEATORIAS
+                    ToggleRow(
+                        "Misturar as tabuadas",
+                        if (mixed) "Ligado: as tabuadas vêm todas misturadas" else "Desligado: termina uma tabuada antes da próxima",
+                        mixed,
+                    ) {
+                        onChange(config.copy(mode = if (it) Mode.TODAS_ALEATORIAS else Mode.CADA_TABUADA_ALEATORIA, questionCount = 0))
+                    }
+                }
                 // Na voz, ler ou não a pergunta já foi escolhido no passo "Resposta".
                 if (config.inputMethod == InputMethod.TECLADO) {
                     ToggleRow("Ler a pergunta em voz alta", "O cronômetro começa ao terminar a leitura", config.readAloud) {

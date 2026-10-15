@@ -43,12 +43,12 @@ enum class Mode(
         "Tabuada por tabuada, do 10 ao 1, multiplicando de 10 a 1.", false,
     ),
     CADA_TABUADA_ALEATORIA(
-        3, "Uma tabuada por vez, aleatória",
-        "Uma tabuada inteira de cada vez, mas com as perguntas (e a ordem das tabuadas) embaralhadas.", false,
+        3, "Uma tabuada de cada vez",
+        "Termina uma tabuada antes de passar para a próxima. Dentro de cada uma, as perguntas vêm embaralhadas.", false,
     ),
     TODAS_ALEATORIAS(
-        4, "Tudo aleatório",
-        "Todas as tabuadas escolhidas misturadas.", true,
+        4, "Tabuadas misturadas",
+        "As tabuadas escolhidas misturadas entre si: 6 × 4, depois 9 × 7, depois 7 × 2…", true,
     ),
     SO_ERROS_EM_ORDEM(
         5, "Só os que errei, em ordem",
