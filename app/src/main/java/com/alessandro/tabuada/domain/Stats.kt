@@ -119,6 +119,8 @@ data class AllStats(
     val fastest: AnswerEntity? = null,
     val bestSessionAccuracy: Double = 0.0,
     val longestSession: Int = 0,
+    /** Estado de memória (repetição espaçada) de cada conta. */
+    val memory: Map<Fact, Memory> = emptyMap(),
 )
 
 object StatsCalculator {
@@ -159,6 +161,7 @@ object StatsCalculator {
     ): AllStats {
         val answers = valid(answersAll)
         val facts = factStats(answers)
+        val memory = Learning.replay(answers, zone)
         val trained = facts.values.filter { it.attempts > 0 }
         val referenceTime = trained.map { it.avgTimeMs }.filter { it > 0 }.median()
 
@@ -218,7 +221,7 @@ object StatsCalculator {
             bestAnswerStreak = sessions.maxOfOrNull { it.bestStreak } ?: 0,
             todayAttempts = todays.size,
             todayCorrect = todays.count { it.correct },
-            mastered = facts.values.count { it.mastery == Mastery.DOMINADO },
+            mastered = memory.values.count { it.stage == Stage.DOMINADA },
         )
 
         val week = { from: Long, to: Long -> answers.filter { a -> dateOf(a.timestamp).let { it.isAfter(today.minusDays(from)) && !it.isAfter(today.minusDays(to)) } } }
@@ -233,6 +236,7 @@ object StatsCalculator {
             fastest = answers.filter { it.correct && it.timeMs > 0 }.minByOrNull { it.timeMs },
             bestSessionAccuracy = sessions.filter { it.answered >= 10 }.maxOfOrNull { it.correctCount.toDouble() / it.answered } ?: 0.0,
             longestSession = sessions.maxOfOrNull { it.answered } ?: 0,
+            memory = memory,
         )
         return stats.copy(insights = insights(stats))
     }

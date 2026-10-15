@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.sp
 /** Ícone de cada modo, usado no menu e na escolha do treino. */
 val com.alessandro.tabuada.domain.Mode.icon: String
     get() = when (this) {
+        com.alessandro.tabuada.domain.Mode.TREINO_DO_DIA -> "🌱"
+        com.alessandro.tabuada.domain.Mode.DIAGNOSTICO -> "🩺"
         com.alessandro.tabuada.domain.Mode.CRESCENTE -> "📈"
         com.alessandro.tabuada.domain.Mode.DECRESCENTE -> "📉"
         com.alessandro.tabuada.domain.Mode.CADA_TABUADA_ALEATORIA -> "🎲"
