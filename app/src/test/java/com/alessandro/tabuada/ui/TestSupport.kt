@@ -134,3 +134,14 @@ fun seedHistory(days: Int = 14, today: LocalDate = LocalDate.now()) = runBlockin
         )
     }
 }
+
+/**
+ * O AndroidViewModelFactory guarda numa variável estática o Application do primeiro teste. O
+ * Robolectric cria um Application novo a cada teste, então os ViewModels dos testes seguintes
+ * liam o banco do primeiro teste. No celular só existe um Application, por isso o app não sofre disso.
+ */
+fun resetViewModelFactory() {
+    val f = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory::class.java.getDeclaredField("_instance")
+    f.isAccessible = true
+    f.set(null, null)
+}

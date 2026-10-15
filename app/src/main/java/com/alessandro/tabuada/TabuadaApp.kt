@@ -6,6 +6,7 @@ import com.alessandro.tabuada.data.Repository
 import com.alessandro.tabuada.data.SettingsStore
 
 class TabuadaApp : Application() {
-    val repository by lazy { Repository(AppDatabase.create(this).dao()) }
+    val database by lazy { AppDatabase.create(this) }
+    val repository by lazy { Repository(database.dao()) }
     val settings by lazy { SettingsStore(this) }
 }

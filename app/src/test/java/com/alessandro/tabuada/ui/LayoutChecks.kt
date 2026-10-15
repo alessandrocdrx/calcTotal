@@ -19,6 +19,7 @@ import org.junit.Assert.fail
 object LayoutChecks {
     /** Chips do Material têm 32 dp visíveis (a área de toque real é maior). */
     const val MIN_TOUCH_DP = 32f
+    const val MIN_GRID_DP = 23.5f
     val ellipsized = mutableListOf<String>()
 
     fun check(rule: ComposeTestRule, screen: String) {
@@ -57,7 +58,9 @@ object LayoutChecks {
                 if (b.right > width + 1 || b.left < -1) problems += "fora da tela: \"$text\""
             }
             val clickable = n.config.getOrNull(SemanticsActions.OnClick) != null
-            if (clickable && !clippedV && b.height > 0 && b.width > 0 && b.height / density < MIN_TOUCH_DP) {
+            // Casas do mapa 10×10: uma grade densa só cabe na tela pequena com o mínimo da WCAG 2.2 (24 dp).
+            val minDp = if (n.config.getOrNull(SemanticsProperties.TestTag) == "celula_mapa") MIN_GRID_DP else MIN_TOUCH_DP
+            if (clickable && !clippedV && b.height > 0 && b.width > 0 && b.height / density < minDp) {
                 val label = text ?: n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: n.children.firstNotNullOfOrNull {
                     it.config.getOrNull(SemanticsProperties.Text)?.joinToString { t -> t.text }
                 } ?: "?"

@@ -35,6 +35,7 @@ open class ScreensTest {
 
     /** Começa do zero (banco e preferências apagados), prepara os dados e só então abre o app. */
     private fun launch(seed: Boolean = false, config: TrainingConfig? = null) {
+        resetViewModelFactory()
         if (fontScale != 1f) RuntimeEnvironment.setFontScale(fontScale)
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.deleteDatabase("tabuada.db")
@@ -45,7 +46,11 @@ open class ScreensTest {
         rule.advance(300)
     }
 
-    @After fun close() { scenario?.close() }
+    @After fun close() {
+        scenario?.close()
+        rule.advance(300)
+        app.database.close()
+    }
 
     private fun capture(name: String) {
         rule.shot("${prefix}_$name")

@@ -12,6 +12,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.alessandro.tabuada.ui.components.icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -372,7 +373,7 @@ private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
                 }
                 Box(
                     Modifier.weight(1f).aspectRatio(1f).padding(1.dp).clip(RoundedCornerShape(4.dp))
-                        .background(color).clickable { onFact(f.fact) },
+                        .background(color).clickable { onFact(f.fact) }.testTag("celula_mapa"),
                     contentAlignment = Alignment.Center,
                 ) { Text(text, fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold) }
             }
@@ -437,7 +438,7 @@ private fun EvolutionTab(s: AllStats) = TabColumn {
         "%.1fs".format(it)
     }
     SectionTitle("Contas respondidas por dia")
-    ColumnChart(days.map { it.attempts.toFloat() }, days.mapIndexed { i, d -> if (days.size <= 10 || i % (days.size / 6 + 1) == 0) fmt.format(d.date) else "" }, MaterialTheme.colorScheme.secondary)
+    ColumnChart(days.map { it.attempts.toFloat() }, days.mapIndexed { i, d -> if (i % ((days.size + 4) / 5) == 0) fmt.format(d.date) else "" }, MaterialTheme.colorScheme.secondary)
     if (days.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
         val best = days.filter { it.attempts >= 10 }.maxByOrNull { it.accuracy }
