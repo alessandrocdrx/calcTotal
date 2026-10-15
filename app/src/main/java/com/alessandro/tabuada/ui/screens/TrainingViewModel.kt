@@ -331,6 +331,12 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             submit(expected, InputMethod.VOZ, transcript = text)
             return
         }
+        // Número errado e que não tem como virar o certo: erro na hora, como no teclado.
+        NumberParser.wrongSoFar(alternatives.first(), expected, fact.a, fact.b)?.let { n ->
+            voice.cancel()
+            submit(n, InputMethod.VOZ, transcript = alternatives.first())
+            return
+        }
         val heard = numbers.firstNotNullOfOrNull { (_, r) -> (r as? NumberParser.Result.Number)?.value }
         _state.update { it.copy(voice = it.voice.copy(partial = alternatives.first(), heard = heard)) }
     }
@@ -482,8 +488,8 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         val wait = when {
             correct -> 900L
             config.mode == Mode.CONTRA_O_RELOGIO -> 1200L
-            showTips -> 4500L // tempo para ler a dica
-            else -> 2200L
+            showTips -> 5000L // tempo para ler a dica
+            else -> 3500L // dá para ler a conta certa; "Continuar" segue antes
         }
         advanceJob?.cancel()
         advanceJob = viewModelScope.launch {

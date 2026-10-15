@@ -99,6 +99,18 @@ object NumberParser {
         return nums.last() == expected || (expected in nums && expected != a && expected != b)
     }
 
+    /**
+     * Resposta errada que já dá para cravar no meio da fala (sem esperar o microfone terminar),
+     * como no teclado. Não crava quando o número ainda pode virar a resposta certa ("vinte" →
+     * "vinte e um", "cento" → "cento e…") nem quando é um fator (pode ser a pergunta repetida).
+     */
+    fun wrongSoFar(text: String, expected: Int, a: Int, b: Int): Int? {
+        val n = numbers(text).lastOrNull() ?: return null
+        if (n == expected || n == a || n == b) return null
+        val canGrow = (n % 10 == 0 && expected in (n + 1)..(n + 9)) || (n == 100 && expected > 100)
+        return if (canGrow) null else n
+    }
+
     fun parse(text: String): Result {
         val norm = normalize(text)
         val nums = numbers(text)
