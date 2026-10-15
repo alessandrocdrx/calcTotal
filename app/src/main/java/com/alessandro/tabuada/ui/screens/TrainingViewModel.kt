@@ -9,6 +9,8 @@ import com.alessandro.tabuada.data.AnswerEntity
 import com.alessandro.tabuada.data.SessionEntity
 import com.alessandro.tabuada.domain.Fact
 import com.alessandro.tabuada.domain.InputMethod
+import com.alessandro.tabuada.domain.Learning
+import com.alessandro.tabuada.domain.Tips
 import com.alessandro.tabuada.domain.Mode
 import com.alessandro.tabuada.domain.NumberParser
 import com.alessandro.tabuada.domain.QuestionGenerator
@@ -26,7 +28,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class Phase { LOADING, EMPTY, QUESTION, FEEDBACK, PAUSED, FINISHED }
+/** INTRO = apresentação de uma conta nova (com dica) antes de perguntá-la. */
+enum class Phase { LOADING, EMPTY, INTRO, QUESTION, FEEDBACK, PAUSED, FINISHED }
+
+/** Item da fila: [isRetry] = refazendo um erro; [intro] = só apresentar (não perguntar). */
+data class QItem(val fact: Fact, val isRetry: Boolean = false, val intro: Boolean = false)
 
 data class AnswerFeedback(
     val correct: Boolean,
@@ -37,6 +43,8 @@ data class AnswerFeedback(
     val timedOut: Boolean,
     val skipped: Boolean,
     val byVoice: Boolean,
+    /** Dica para lembrar, mostrada no erro. */
+    val tip: String? = null,
 )
 
 data class VoiceUi(
@@ -71,6 +79,10 @@ data class TrainingUiState(
     val voice: VoiceUi = VoiceUi(),
     val sessionId: Long = 0,
     val emptyMessage: String = "",
+    /** Dica da conta nova (fase INTRO). */
+    val introTip: String = "",
+    /** Pontos ganhos na sessão (10 por acerto, +5 se rápido). */
+    val xp: Int = 0,
 )
 
 class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Listener {
@@ -91,7 +103,8 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
     private val speaker: Speaker? = if (config.readAloud) Speaker(app) else null
     private val feedback = Feedback(app)
 
-    private val queue = ArrayDeque<Pair<Fact, Boolean>>() // (conta, é repetição)
+    private val queue = ArrayDeque<QItem>()
+    private var asked = 0
     private val retries = mutableMapOf<Fact, Int>()
     private val sessionAnswers = mutableListOf<AnswerEntity>()
     private var session: SessionEntity? = null
@@ -117,14 +130,23 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
 
     private val useVoice = config.inputMethod == InputMethod.VOZ && voice.isAvailable
 
+    // O diagnóstico mede o que já está de cor: tempo limite, sem repetir e sem dicas.
+    private val diagnostic = config.mode == Mode.DIAGNOSTICO
+    private val timeLimitMs = if (diagnostic) 10_000L else config.timeLimitSeconds * 1000L
+    private val repeatMistakes = config.repeatMistakes && config.mode != Mode.CONTRA_O_RELOGIO && !diagnostic
+    private val showTips = config.mode != Mode.CONTRA_O_RELOGIO && !diagnostic
+
     init {
         voice.listener = this
         viewModelScope.launch { setup() }
     }
 
     private suspend fun setup() {
-        val stats = StatsCalculator.factStats(repo.answers())
-        val facts = QuestionGenerator.generate(config, stats)
+        val answers = repo.answers()
+        val stats = StatsCalculator.factStats(answers)
+        val memory = Learning.replay(answers)
+        val plan = QuestionGenerator.plan(config, stats, memory = memory)
+        val facts = plan.filter { !it.intro }.map { it.fact }
         if (facts.isEmpty()) {
             _state.update {
                 it.copy(
@@ -138,7 +160,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             }
             return
         }
-        facts.forEach { queue.addLast(it to false) }
+        plan.forEach { queue.addLast(QItem(it.fact, intro = it.intro)) }
         val s = SessionEntity(
             startedAt = System.currentTimeMillis(),
             mode = config.mode.name,
@@ -153,7 +175,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             it.copy(
                 sessionId = session!!.id,
                 total = if (config.mode == Mode.CONTRA_O_RELOGIO) 0 else facts.size,
-                questionLimitMs = config.timeLimitSeconds * 1000L,
+                questionLimitMs = timeLimitMs,
                 sprintRemainingMs = config.sprintSeconds * 1000L,
                 sprintTotalMs = config.sprintSeconds * 1000L,
                 voice = VoiceUi(enabled = useVoice, message = if (config.inputMethod == InputMethod.VOZ && !useVoice)
@@ -161,7 +183,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             )
         }
         startTicker()
-        nextQuestion(first = true)
+        nextQuestion()
     }
 
     private fun startTicker() {
@@ -180,7 +202,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
                 if (st.phase == Phase.QUESTION && timerRunning) {
                     val elapsed = now - questionStart
                     _state.update { it.copy(elapsedMs = elapsed) }
-                    if (config.timeLimitSeconds > 0 && elapsed >= config.timeLimitSeconds * 1000L) {
+                    if (timeLimitMs > 0 && elapsed >= timeLimitMs) {
                         submit(null, config.inputMethod, timedOut = true)
                     }
                 }
@@ -188,26 +210,29 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         }
     }
 
-    private fun nextQuestion(first: Boolean = false) {
+    private fun nextQuestion() {
         advanceJob?.cancel()
         val next = queue.removeFirstOrNull()
         if (next == null) { finish(completed = true); return }
+        if (next.intro) { showIntro(next.fact); return }
         speechStart = null; voiceAttempts = 0; silentRestarts = 0; corrections = 0
         timerRunning = false
+        val idx = asked++
         _state.update {
             it.copy(
                 phase = Phase.QUESTION,
-                fact = next.first,
-                isRetry = next.second,
-                index = if (first) 0 else it.index + 1,
-                total = if (config.mode == Mode.CONTRA_O_RELOGIO) 0 else maxOf(it.total, (if (first) 0 else it.index + 1) + 1 + queue.size),
+                fact = next.fact,
+                isRetry = next.isRetry,
+                index = idx,
+                total = if (config.mode == Mode.CONTRA_O_RELOGIO) 0 else maxOf(it.total, idx + 1 + queue.count { q -> !q.intro }),
                 typed = "",
                 elapsedMs = 0,
                 feedback = null,
+                introTip = "",
                 voice = it.voice.copy(partial = "", heard = null, needsTap = false, message = if (it.voice.enabled) "" else it.voice.message),
             )
         }
-        val f = next.first
+        val f = next.fact
         if (speaker != null) {
             _state.update { it.copy(voice = it.voice.copy(speaking = true)) }
             speaker.speak("${f.a} vezes ${f.b}") {
@@ -217,6 +242,23 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         } else {
             beginTiming()
         }
+    }
+
+    /** Conta nova: mostra a conta com a resposta e uma dica; quem decide quando seguir é a pessoa. */
+    private fun showIntro(f: Fact) {
+        timerRunning = false
+        voice.cancel()
+        _state.update {
+            it.copy(phase = Phase.INTRO, fact = f, feedback = null, typed = "", elapsedMs = 0, introTip = Tips.forFact(f),
+                voice = it.voice.copy(listening = false, partial = "", heard = null, message = ""))
+        }
+        speaker?.speak("${f.a} vezes ${f.b}, ${f.answer}") {}
+    }
+
+    fun introDone() {
+        if (_state.value.phase != Phase.INTRO) return
+        speaker?.stop()
+        nextQuestion()
     }
 
     private fun beginTiming() {
@@ -401,9 +443,15 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             sessionAnswers.add(answer.copy(id = id))
         }
 
-        if (!correct && config.repeatMistakes && config.mode != Mode.CONTRA_O_RELOGIO) {
+        if (!correct && repeatMistakes) {
             val n = retries.getOrDefault(fact, 0)
-            if (n < 2) { retries[fact] = n + 1; queue.addLast(fact to true) }
+            if (n < 2) {
+                retries[fact] = n + 1
+                // No treino do dia a conta errada volta logo (3 perguntas depois): recuperar de novo
+                // pouco depois do erro fixa a forma certa. Nos outros modos, vai para o fim.
+                if (config.mode == Mode.TREINO_DO_DIA) queue.add(minOf(3, queue.size), QItem(fact, isRetry = true))
+                else queue.addLast(QItem(fact, isRetry = true))
+            }
         }
 
         if (correct) feedback.correct(settings.sounds) else feedback.wrong(settings.errorSound, settings.vibration)
@@ -417,13 +465,18 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
                 streak = streak,
                 bestStreak = maxOf(it.bestStreak, streak),
                 elapsedMs = timeMs,
-                feedback = AnswerFeedback(correct, fact, given, timeMs, transcript, timedOut, skipped, method == InputMethod.VOZ),
+                feedback = AnswerFeedback(
+                    correct, fact, given, timeMs, transcript, timedOut, skipped, method == InputMethod.VOZ,
+                    tip = if (!correct && showTips) Tips.forFact(fact) else null,
+                ),
+                xp = it.xp + if (correct) (if (timeMs in 0..Learning.FLUENT_MS) 15 else 10) else 0,
                 voice = it.voice.copy(listening = false, level = 0f),
             )
         }
         val wait = when {
             correct -> 900L
             config.mode == Mode.CONTRA_O_RELOGIO -> 1200L
+            showTips -> 4500L // tempo para ler a dica
             else -> 2200L
         }
         advanceJob?.cancel()
@@ -455,11 +508,11 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         }
         // desfaz a repetição que seria agendada e o placar
         retries[fb.fact]?.let { n ->
-            queue.lastOrNull()?.takeIf { it.first == fb.fact && it.second }?.let { queue.removeLast() }
+            queue.indexOfFirst { it.fact == fb.fact && it.isRetry }.takeIf { it >= 0 }?.let { queue.removeAt(it) }
             if (n <= 1) retries.remove(fb.fact) else retries[fb.fact] = n - 1
         }
         // Volta para o fim da fila: é revista no final, sem contar como erro.
-        queue.addLast(fb.fact to st.isRetry)
+        queue.addLast(QItem(fb.fact, st.isRetry))
         _state.update {
             it.copy(
                 wrongCount = it.wrongCount - 1,
@@ -495,9 +548,9 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
             nextQuestion()
         } else {
             // reapresenta a mesma pergunta com o tempo zerado (a pausa deixou ver a conta)
-            st.fact?.let { queue.addFirst(it to st.isRetry) }
-            _state.update { it.copy(index = it.index - 1) }
-            nextQuestion(first = st.index == 0 && st.correctCount + st.wrongCount == 0)
+            st.fact?.let { queue.addFirst(QItem(it, st.isRetry)) }
+            asked--
+            nextQuestion()
         }
     }
 

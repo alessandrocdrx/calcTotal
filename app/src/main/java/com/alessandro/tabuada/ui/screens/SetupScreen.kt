@@ -89,10 +89,19 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
         if (granted) { config = config.copy(inputMethod = InputMethod.VOZ, readAloud = pendingRead); step = 3 } else voiceDenied = true
     }
     val preview = remember(config, stats) {
-        if (config.mode == Mode.CONTRA_O_RELOGIO) -1 else QuestionGenerator.generate(config, stats?.facts.orEmpty()).size
+        if (config.mode == Mode.CONTRA_O_RELOGIO) -1
+        else QuestionGenerator.plan(config, stats?.facts.orEmpty(), memory = stats?.memory.orEmpty()).count { !it.intro }
     }
 
-    val back: () -> Unit = { if (step > 0) step -= 1 else onBack() }
+    // Modos que montam as contas sozinhos pulam o passo "Tabuadas".
+    val back: () -> Unit = {
+        when {
+            step == 0 -> onBack()
+            step == 2 && !config.mode.usesTables -> step = 0
+            else -> step -= 1
+        }
+    }
+    val pickMode: (Mode) -> Unit = { m -> config = config.copy(mode = m); step = if (m.usesTables) 1 else 2 }
     BackHandler(onBack = back)
 
     Scaffold(
@@ -130,7 +139,7 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Stepper(step) { step = it }
+            Stepper(step, skipTables = !config.mode.usesTables) { step = it }
             HorizontalDivider()
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(scroll),
@@ -140,17 +149,22 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
                 when (step) {
                     0 -> {
                         Title("Qual treino?", "Toque para escolher e seguir.")
+                        SectionTitle("Recomendado para dominar tudo")
+                        listOf(Mode.TREINO_DO_DIA, Mode.DIAGNOSTICO).forEach { m ->
+                            ModeCard(m, config.mode == m, null) { pickMode(m) }
+                        }
+                        SectionTitle("Níveis")
                         Mode.selectable.filter { it.isLevel }.forEach { m ->
                             val played = sessions.filter { it.mode == m.name && it.answered > 0 }
                             ModeCard(
                                 m, config.mode == m,
                                 if (played.isEmpty()) null
                                 else "Jogado ${played.size}× · melhor: ${pct(played.maxOf { it.correctCount.toDouble() / it.answered })}",
-                            ) { config = config.copy(mode = m); step = 1 }
+                            ) { pickMode(m) }
                         }
                         SectionTitle("Extras")
-                        Mode.selectable.filter { !it.isLevel }.forEach { m ->
-                            ModeCard(m, config.mode == m, null) { config = config.copy(mode = m); step = 1 }
+                        Mode.selectable.filter { !it.isLevel && it.usesTables }.forEach { m ->
+                            ModeCard(m, config.mode == m, null) { pickMode(m) }
                         }
                     }
                     1 -> TablesStep(config) { config = it }
@@ -189,13 +203,14 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
 }
 
 @Composable
-private fun Stepper(step: Int, onStep: (Int) -> Unit) {
+private fun Stepper(step: Int, skipTables: Boolean, onStep: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp)) {
         STEPS.forEachIndexed { i, t ->
-            val done = i < step
+            val skipped = skipTables && i == 1
+            val done = i < step && !skipped
             val current = i == step
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = i < step) { onStep(i) }.padding(2.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = i < step && !skipped) { onStep(i) }.padding(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
@@ -209,7 +224,7 @@ private fun Stepper(step: Int, onStep: (Int) -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        if (done) "✓" else "${i + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                        when { skipped -> "–"; done -> "✓"; else -> "${i + 1}" }, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                         color = if (current) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -277,12 +292,18 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
     Title("Tudo pronto")
     val tables = if (config.tables.size == 10) "todas" else config.tables.sorted().joinToString(", ")
     SummaryRow("Treino", config.mode.title) { onEdit(0) }
-    SummaryRow(
+    if (config.mode.usesTables) SummaryRow(
         "Tabuadas",
         "$tables · ×${config.minMultiplier} a ×${config.maxMultiplier}" +
             (if (config.mode.usesQuestionCount) " · ${if (config.questionCount == 0) "todas as" else config.questionCount} perguntas" else "") +
             (if (config.mode == Mode.CONTRA_O_RELOGIO) " · ${config.sprintSeconds}s" else ""),
     ) { onEdit(1) }
+    if (config.mode == Mode.DIAGNOSTICO) {
+        Text(
+            "Até 10 s por conta, sem dicas e sem repetir: o objetivo é medir o que já está de cor.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     SummaryRow(
         "Resposta",
         when {
@@ -304,13 +325,13 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
                         onChange(config.copy(autoConfirm = it))
                     }
                 }
-                if (config.mode != Mode.CONTRA_O_RELOGIO) {
+                if (config.mode != Mode.CONTRA_O_RELOGIO && config.mode != Mode.DIAGNOSTICO) {
                     ToggleRow("Refazer os erros no final", "Cada conta errada volta até 2 vezes no fim da sessão", config.repeatMistakes) {
                         onChange(config.copy(repeatMistakes = it))
                     }
                 }
-                SectionTitle("Tempo limite por pergunta")
-                ChipChoice(listOf(0, 3, 5, 8, 10, 15), config.timeLimitSeconds, { if (it == 0) "Sem limite" else "${it}s" }) {
+                if (config.mode != Mode.DIAGNOSTICO) SectionTitle("Tempo limite por pergunta")
+                if (config.mode != Mode.DIAGNOSTICO) ChipChoice(listOf(0, 3, 5, 8, 10, 15), config.timeLimitSeconds, { if (it == 0) "Sem limite" else "${it}s" }) {
                     onChange(config.copy(timeLimitSeconds = it))
                 }
                 Spacer(Modifier.height(8.dp))

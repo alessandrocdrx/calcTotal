@@ -121,6 +121,8 @@ data class AllStats(
     val longestSession: Int = 0,
     /** Estado de memória (repetição espaçada) de cada conta. */
     val memory: Map<Fact, Memory> = emptyMap(),
+    val xp: Int = 0,
+    val achievements: List<Achievement> = emptyList(),
 )
 
 object StatsCalculator {
@@ -237,6 +239,8 @@ object StatsCalculator {
             bestSessionAccuracy = sessions.filter { it.answered >= 10 }.maxOfOrNull { it.correctCount.toDouble() / it.answered } ?: 0.0,
             longestSession = sessions.maxOfOrNull { it.answered } ?: 0,
             memory = memory,
+            xp = Gamification.xp(answers),
+            achievements = Gamification.achievements(answers, sessions, memory, overview.bestDayStreak),
         )
         return stats.copy(insights = insights(stats))
     }

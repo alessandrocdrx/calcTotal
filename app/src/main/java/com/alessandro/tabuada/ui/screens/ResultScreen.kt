@@ -1,5 +1,12 @@
 package com.alessandro.tabuada.ui.screens
 
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import com.alessandro.tabuada.domain.Achievement
+import com.alessandro.tabuada.domain.Gamification
+import com.alessandro.tabuada.domain.Learning
+import com.alessandro.tabuada.domain.StatsCalculator
+import java.time.LocalDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +56,22 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private data class ResultData(val session: SessionEntity, val answers: List<AnswerEntity>, val previous: SessionEntity?)
+private data class ResultData(
+    val session: SessionEntity,
+    val answers: List<AnswerEntity>,
+    val previous: SessionEntity?,
+    val journey: Journey,
+)
+
+/** O que esta sessão mudou na jornada até dominar as 100 contas. */
+private data class Journey(
+    val masteredBefore: Int,
+    val masteredAfter: Int,
+    val promoted: Int,
+    val xp: Int,
+    val tomorrow: Int,
+    val newAchievements: List<Achievement>,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,7 +89,25 @@ fun ResultScreen(
         val previous = vm.repository.sessions()
             .filter { it.mode == s.mode && it.id != s.id && it.startedAt < s.startedAt && it.answered > 0 }
             .maxByOrNull { it.startedAt }
-        data = ResultData(s, answers, previous)
+        val all = vm.repository.answers()
+        val sessions = vm.repository.sessions()
+        val before = StatsCalculator.compute(all.filter { it.timestamp < s.startedAt }, sessions.filter { it.startedAt < s.startedAt })
+        val after = StatsCalculator.compute(all, sessions)
+        val promoted = answers.map { Fact(it.a, it.b) }.distinct().count { f ->
+            // avançou = subiu de caixa por acerto (um erro em conta nova também "sai" da caixa 0)
+            val b = after.memory[f]?.box ?: 0
+            b > (before.memory[f]?.box ?: 0) && b >= 2
+        }
+        val gotBefore = before.achievements.filter { it.unlocked }.map { it.title }.toSet()
+        val journey = Journey(
+            masteredBefore = before.overview.mastered,
+            masteredAfter = after.overview.mastered,
+            promoted = promoted,
+            xp = Gamification.xp(answers),
+            tomorrow = Learning.forecast(after.memory, LocalDate.now(), 2)[1],
+            newAchievements = after.achievements.filter { it.unlocked && it.title !in gotBefore },
+        )
+        data = ResultData(s, answers, previous, journey)
     }
 
     Scaffold(
@@ -93,10 +133,12 @@ fun ResultScreen(
             Text("$emoji ${pct(acc)} de acerto", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             val fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
             Text(
-                "${mode?.title ?: s.mode} • tabuadas ${s.tables} • ${fmt.format(Instant.ofEpochMilli(s.startedAt))}" +
+                "${mode?.title ?: s.mode} • ${if (s.tables.split(",").size == 10) "todas as tabuadas" else "tabuadas ${s.tables.replace(",", ", ")}"} • ${fmt.format(Instant.ofEpochMilli(s.startedAt))}" +
                     if (!s.completed) " • interrompido" else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(12.dp))
+            JourneyCard(d.journey)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("Respostas", "${s.answered}", Modifier.weight(1f), "${s.correctCount} ✓  ${s.wrongCount} ✗")
@@ -172,6 +214,29 @@ fun ResultScreen(
             }
             OutlinedButton(onClick = onStats, modifier = Modifier.fillMaxWidth()) { Text("Ver estatísticas gerais") }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun JourneyCard(j: Journey) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("+${j.xp} XP", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+            val gained = j.masteredAfter - j.masteredBefore
+            Text(
+                "Dominadas: ${j.masteredAfter} de 100" + if (gained > 0) "  (+$gained hoje! 🌟)" else "",
+                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            if (j.promoted > 0) Text("${j.promoted} conta(s) avançaram no caminho", color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(
+                if (j.tomorrow > 0) "Amanhã: ${j.tomorrow} conta(s) para revisar. Revisar no dia certo é o que fixa de vez."
+                else "Amanhã: nada vencendo. Volte para aprender contas novas!",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            j.newAchievements.forEach {
+                Text("${it.icon} Conquista nova: ${it.title}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
         }
     }
 }

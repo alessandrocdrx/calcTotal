@@ -1,5 +1,10 @@
 package com.alessandro.tabuada.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -47,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -128,8 +134,12 @@ private fun ColumnScope.TrainingContent(st: TrainingUiState, vm: TrainingViewMod
         Text("✗ ${st.wrongCount}", color = Bad, fontWeight = FontWeight.Bold)
         Spacer(Modifier.size(12.dp))
         Text("🔥 ${st.streak}")
-        TextButton(onClick = { if (st.phase == Phase.PAUSED) vm.resume() else vm.pause() }) {
-            Text(if (st.phase == Phase.PAUSED) "▶" else "⏸", fontSize = 20.sp)
+        IconButton(onClick = { if (st.phase == Phase.PAUSED) vm.resume() else vm.pause() }) {
+            if (st.phase == Phase.PAUSED) Icon(Icons.Default.PlayArrow, "Continuar")
+            else Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Pausar" }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // ícone de pausa desenhado (o emoji ⏸ vira um quadrado laranja em muitos aparelhos)
+                repeat(2) { Box(Modifier.size(width = 5.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface)) }
+            }
         }
     }
     LinearProgressIndicator(
@@ -154,7 +164,14 @@ private fun ColumnScope.TrainingContent(st: TrainingUiState, vm: TrainingViewMod
     }
 
     val fact = st.fact ?: return
-    Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+    if (st.phase == Phase.INTRO) {
+        IntroContent(fact, st.introTip, vm::introDone)
+        return
+    }
+    Column(
+        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Spacer(Modifier.height(12.dp))
         if (st.isRetry) Text("Revisão de erro", color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
         Text(
@@ -210,6 +227,30 @@ private fun ColumnScope.TrainingContent(st: TrainingUiState, vm: TrainingViewMod
     Spacer(Modifier.height(8.dp))
 }
 
+/** Apresentação de uma conta nova: ver a resposta e a dica antes de ter que lembrar. */
+@Composable
+private fun ColumnScope.IntroContent(fact: com.alessandro.tabuada.domain.Fact, tip: String, onDone: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(top = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("✨ Conta nova", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Text("${fact.a} × ${fact.b} = ${fact.answer}", fontSize = 52.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+            Text("💡 $tip", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Text(
+            "Olhe, entenda o truque e guarde. Daqui a pouco ela é perguntada.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
+    }
+    Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(56.dp).padding(bottom = 0.dp)) {
+        Text("Entendi! Pode perguntar", style = MaterialTheme.typography.titleMedium)
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
 @Composable
 private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel) {
     Card(
@@ -228,6 +269,9 @@ private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel) {
             )
             if (!fb.correct) {
                 Text("${fb.fact.label} = ${fb.fact.answer}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
+            if (fb.tip != null) {
+                Text("💡 ${fb.tip}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
             if (fb.byVoice && fb.transcript != null) {
                 Text("Ouvi: \"${fb.transcript}\"", style = MaterialTheme.typography.bodySmall)
@@ -285,6 +329,7 @@ private fun Keypad(enabled: Boolean, onDigit: (Int) -> Unit, onBackspace: () -> 
                         Modifier
                             .weight(1f)
                             .height(58.dp)
+                            .testTag("key_$k")
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 when {

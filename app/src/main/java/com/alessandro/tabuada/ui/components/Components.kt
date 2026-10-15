@@ -70,9 +70,9 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 /** Linha "rótulo | barra | valor". */
 @Composable
-fun BarRow(label: String, fraction: Float, value: String, color: Color, modifier: Modifier = Modifier) {
+fun BarRow(label: String, fraction: Float, value: String, color: Color, modifier: Modifier = Modifier, labelWidth: Int = 56) {
     Row(modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(label, Modifier.width(labelWidth.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false)
         LinearProgressIndicator(
             progress = { fraction.coerceIn(0f, 1f) },
             modifier = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)),

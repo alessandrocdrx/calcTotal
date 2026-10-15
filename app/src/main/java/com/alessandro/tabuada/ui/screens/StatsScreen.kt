@@ -1,5 +1,14 @@
 package com.alessandro.tabuada.ui.screens
 
+import com.alessandro.tabuada.domain.Stage
+import com.alessandro.tabuada.domain.Learning
+import com.alessandro.tabuada.domain.Memory
+import com.alessandro.tabuada.domain.Gamification
+import com.alessandro.tabuada.domain.Tips
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.text.style.TextOverflow
 import com.alessandro.tabuada.ui.components.icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,7 +93,7 @@ fun StatsScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsView
     val sessions by vm.sessions.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Fact?>(null) }
-    val tabs = listOf("Resumo", "Mapa 10×10", "Tabuadas", "Evolução", "Histórico")
+    val tabs = listOf("Jornada", "Resumo", "Mapa 10×10", "Tabuadas", "Evolução", "Histórico")
 
     Scaffold(
         topBar = {
@@ -103,18 +112,19 @@ fun StatsScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsView
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Calculando…") }
                 return@Column
             }
-            if (s.overview.attempts == 0 && tab != 4) {
+            if (s.overview.attempts == 0 && tab in 1..4) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text("Nenhuma resposta ainda. Faça um treino e volte aqui!", textAlign = TextAlign.Center)
                 }
                 return@Column
             }
             when (tab) {
-                0 -> SummaryTab(s) { detail = it }
-                1 -> MapTab(s) { detail = it }
-                2 -> TablesTab(s)
-                3 -> EvolutionTab(s)
-                4 -> HistoryTab(sessions, onOpenSession)
+                0 -> JourneyTab(s)
+                1 -> SummaryTab(s) { detail = it }
+                2 -> MapTab(s) { detail = it }
+                3 -> TablesTab(s)
+                4 -> EvolutionTab(s)
+                5 -> HistoryTab(sessions, onOpenSession)
             }
         }
     }
@@ -166,9 +176,9 @@ private fun SummaryTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
 
     SectionTitle("Pontos fracos")
     if (s.weakest.isEmpty()) Text("Nenhum por enquanto!")
-    s.weakest.forEach { FactRow(it, onFact) }
+    s.weakest.forEach { FactRow(it, s.stageOf(it.fact), onFact) }
     SectionTitle("Pontos fortes")
-    s.strongest.forEach { FactRow(it, onFact) }
+    s.strongest.forEach { FactRow(it, s.stageOf(it.fact), onFact) }
 
     if (s.confusions.isNotEmpty()) {
         SectionTitle("Erros mais comuns")
@@ -227,7 +237,7 @@ private fun GroupLine(label: String, g: GroupStats) {
 }
 
 @Composable
-private fun FactRow(f: FactStats, onFact: (Fact) -> Unit) {
+private fun FactRow(f: FactStats, stage: Stage, onFact: (Fact) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { onFact(f.fact) }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -235,8 +245,83 @@ private fun FactRow(f: FactStats, onFact: (Fact) -> Unit) {
         Text("${f.fact.label} = ${f.fact.answer}", Modifier.width(120.dp), fontWeight = FontWeight.SemiBold)
         Text("${pct(f.accuracy)} de ${f.attempts}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
         Text(secs(f.avgTimeMs), Modifier.width(52.dp), style = MaterialTheme.typography.bodySmall)
-        Text(f.mastery.label, color = masteryColor(f.mastery), style = MaterialTheme.typography.labelMedium)
+        Text(stage.label, color = stageColor(stage), style = MaterialTheme.typography.labelMedium)
     }
+}
+
+fun AllStats.stageOf(f: Fact): Stage = memory[f]?.stage ?: Stage.NOVA
+
+fun stageColor(s: Stage): Color = when (s) {
+    Stage.NOVA -> Color(0xFF9E9AA8)
+    Stage.APRENDENDO -> Color(0xFFE08A1E)
+    Stage.REVISANDO -> Color(0xFF3F7FD9)
+    Stage.DOMINADA -> Good
+}
+
+@Composable
+private fun JourneyTab(s: AllStats) = TabColumn {
+    val counts = Learning.stageCounts(s.memory.ifEmpty { Fact.ALL.associateWith { Memory(it) } })
+    val mastered = counts[Stage.DOMINADA] ?: 0
+    Spacer(Modifier.height(12.dp))
+    Text("$mastered de 100 contas dominadas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    LinearProgressIndicator(
+        progress = { mastered / 100f },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(10.dp).clip(RoundedCornerShape(5.dp)),
+        color = Good,
+    )
+    val level = Gamification.level(s.xp)
+    val from = Gamification.levelStart(level)
+    val to = Gamification.levelStart(level + 1)
+    Text("Nível $level · ${s.xp} XP · faltam ${to - s.xp} XP para o nível ${level + 1}", style = MaterialTheme.typography.bodyMedium)
+    LinearProgressIndicator(
+        progress = { (s.xp - from).toFloat() / (to - from) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    )
+
+    SectionTitle("Onde cada conta está")
+    Stage.entries.forEach { st -> BarRow(st.label, (counts[st] ?: 0) / 100f, "${counts[st] ?: 0}", stageColor(st), labelWidth = 112) }
+    Text(
+        "Nova → Aprendendo → Revisando → Dominada. Cada acerto rápido (até 3 s) no dia certo leva a conta adiante; um erro faz ela recomeçar.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    SectionTitle("Revisões dos próximos dias")
+    val fc = Learning.forecast(s.memory, LocalDate.now(), 7)
+    ColumnChart(fc.map { it.toFloat() }, listOf("Hoje", "Am.", "+2", "+3", "+4", "+5", "+6"), MaterialTheme.colorScheme.primary)
+    Text("Hoje: ${fc[0]} · amanhã: ${fc[1]}", style = MaterialTheme.typography.bodySmall)
+
+    SectionTitle("Conquistas (${s.achievements.count { it.unlocked }}/${s.achievements.size})")
+    s.achievements.chunked(2).forEach { pair ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            pair.forEach { a ->
+                Card(
+                    Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (a.unlocked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                ) {
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (a.unlocked) a.icon else "🔒", fontSize = 24.sp)
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text(a.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(a.description, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+
+    SectionTitle("Como o método funciona")
+    listOf(
+        "🧠 Lembrar fixa mais do que reler: toda conta é perguntada, nunca só mostrada.",
+        "📆 Revisões espaçadas (1, 3, 7, 14, 30 dias) no momento em que você está quase esquecendo.",
+        "🌱 Poucas contas novas por vez, cada uma com um truque para entender, não só decorar.",
+        "🔀 Tabuadas misturadas: obriga o cérebro a buscar a resposta certa, não a seguir o ritmo.",
+        "⚡ Dominar é responder em até 3 s, sem precisar calcular.",
+        "😴 Treinos curtos todo dia rendem mais que um longo: o sono consolida a memória.",
+    ).forEach { Text(it, Modifier.padding(vertical = 3.dp), style = MaterialTheme.typography.bodyMedium) }
 }
 
 fun masteryColor(m: Mastery): Color = when (m) {
@@ -247,12 +332,12 @@ fun masteryColor(m: Mastery): Color = when (m) {
     Mastery.DOMINADO -> Good
 }
 
-private enum class MapMetric(val label: String) { ACERTO("Acerto"), TEMPO("Tempo"), DOMINIO("Domínio"), VOLUME("Treinos") }
+private enum class MapMetric(val label: String) { DOMINIO("Etapa"), ACERTO("Acerto"), TEMPO("Tempo"), VOLUME("Treinos") }
 
 @Composable
 private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
-    var metric by rememberSaveable { mutableStateOf(MapMetric.ACERTO) }
-    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    var metric by rememberSaveable { mutableStateOf(MapMetric.DOMINIO) }
+    Row(Modifier.padding(vertical = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         MapMetric.entries.forEach { m -> FilterChip(selected = metric == m, onClick = { metric = m }, label = { Text(m.label) }) }
     }
     val maxAttempts = s.facts.values.maxOf { it.attempts }.coerceAtLeast(1)
@@ -275,7 +360,7 @@ private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
                     metric == MapMetric.ACERTO -> scoreColor(f.accuracy)
                     metric == MapMetric.TEMPO -> if (f.avgTimeMs == 0L) Bad else
                         scoreColor(1.0 - (f.avgTimeMs - fastest).toDouble() / (slowest - fastest).coerceAtLeast(1))
-                    metric == MapMetric.DOMINIO -> masteryColor(f.mastery)
+                    metric == MapMetric.DOMINIO -> stageColor(s.stageOf(f.fact))
                     else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f + 0.85f * f.attempts / maxAttempts)
                 }
                 val text = when {
@@ -298,15 +383,15 @@ private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
         when (metric) {
             MapMetric.ACERTO -> "% de acerto: vermelho = erra muito, verde = acerta sempre."
             MapMetric.TEMPO -> "Segundos em média nas respostas certas: verde = mais rápido, vermelho = mais lento."
-            MapMetric.DOMINIO -> "Verde = dominado, verde-claro = bom, laranja = aprendendo, vermelho = fraco, cinza = nunca treinado."
+            MapMetric.DOMINIO -> "Verde = dominada, azul = revisando, laranja = aprendendo, cinza = nova."
             MapMetric.VOLUME -> "Quantas vezes cada conta já foi respondida."
         },
         style = MaterialTheme.typography.bodySmall,
     )
-    SectionTitle("Domínio geral")
-    Mastery.entries.reversed().forEach { m ->
-        val n = s.facts.values.count { it.mastery == m }
-        BarRow(m.label.take(8), n / 100f, "$n contas", masteryColor(m))
+    SectionTitle("Etapas")
+    Stage.entries.reversed().forEach { st ->
+        val n = s.memory.values.count { it.stage == st }
+        BarRow(st.label, n / 100f, "$n contas", stageColor(st), labelWidth = 112)
     }
 }
 
@@ -336,7 +421,7 @@ private fun TablesTab(s: AllStats) = TabColumn {
 @Composable
 private fun EvolutionTab(s: AllStats) = TabColumn {
     var range by rememberSaveable { mutableIntStateOf(30) }
-    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.padding(vertical = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(7, 30, 90, 0).forEach { r ->
             FilterChip(selected = range == r, onClick = { range = r }, label = { Text(if (r == 0) "Tudo" else "$r dias") })
         }
@@ -401,7 +486,11 @@ private fun FactDialog(f: FactStats, s: AllStats, onDismiss: () -> Unit) {
         title = { Text("${f.fact.label} = ${f.fact.answer}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(f.mastery.label, color = masteryColor(f.mastery), fontWeight = FontWeight.Bold)
+                val m = s.memory[f.fact]
+                val st = s.stageOf(f.fact)
+                Text(st.label, color = stageColor(st), fontWeight = FontWeight.Bold)
+                m?.due?.let { d -> if (m.box > 0) Text("Próxima revisão: ${if (!d.isAfter(LocalDate.now())) "hoje" else DateTimeFormatter.ofPattern("dd/MM").format(d)}") }
+                Text("💡 ${Tips.forFact(f.fact)}", style = MaterialTheme.typography.bodySmall)
                 if (f.attempts == 0) {
                     Text("Nunca respondida.")
                     return@Column
