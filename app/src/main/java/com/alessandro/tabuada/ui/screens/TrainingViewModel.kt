@@ -467,7 +467,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
                 elapsedMs = timeMs,
                 feedback = AnswerFeedback(
                     correct, fact, given, timeMs, transcript, timedOut, skipped, method == InputMethod.VOZ,
-                    tip = if (!correct && showTips) Tips.forFact(fact) else null,
+                    tip = if (!correct && showTips) Tips.afterMistake(fact, given) else null,
                 ),
                 xp = it.xp + if (correct) (if (timeMs in 0..Learning.FLUENT_MS) 15 else 10) else 0,
                 voice = it.voice.copy(listening = false, level = 0f),

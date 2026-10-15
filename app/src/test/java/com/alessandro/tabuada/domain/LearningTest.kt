@@ -119,4 +119,26 @@ class LearningTest {
         val fc = Learning.forecast(mem, d0, 4)
         assertEquals(listOf(1, 0, 1, 0), fc)
     }
+
+    @Test fun `vizinha e a conta cujo resultado foi respondido`() {
+        assertEquals(Fact(6, 9), Learning.neighbor(Fact(7, 8), 54))
+        assertEquals(null, Learning.neighbor(Fact(7, 8), 56))
+        assertEquals(null, Learning.neighbor(Fact(7, 8), 57)) // 57 não é resultado de nenhuma conta
+        assertTrue(Tips.afterMistake(Fact(7, 8), 54).startsWith("Cuidado: 54 é 6 × 9."))
+    }
+
+    @Test fun `erro com vizinha poe a vizinha logo depois no treino do dia`() {
+        val wrong = ans(f, d0, false).copy(given = 54)
+        val mem = Learning.replay(listOf(wrong), zone)
+        assertEquals(Fact(6, 9), mem.getValue(f).confusedWith)
+        val plan = Learning.dailyPlan(mem, d0, random = Random(3))
+        val i = plan.items.indexOfFirst { it.fact == f && it.kind == PlanKind.REVISAO }
+        assertTrue(i >= 0)
+        assertEquals(PlanItem(Fact(6, 9), PlanKind.CONTRASTE), plan.items[i + 1])
+    }
+
+    @Test fun `acertar depois limpa a vizinha`() {
+        val mem = Learning.replay(listOf(ans(f, d0, false).copy(given = 54), ans(f, d0, true, minute = 5)), zone)
+        assertEquals(null, mem.getValue(f).confusedWith)
+    }
 }

@@ -36,6 +36,8 @@ data class Memory(
     val lapses: Int = 0,
     val lastSeen: LocalDate? = null,
     val lastTimeMs: Long = 0,
+    /** Última resposta errada que é resultado de outra conta (ex.: 54 para 7 × 8): a "vizinha". */
+    val confusedWith: Fact? = null,
 ) {
     val stage: Stage
         get() = when {
@@ -48,7 +50,7 @@ data class Memory(
     fun isDue(today: LocalDate) = box > 0 && due != null && !due.isAfter(today)
 }
 
-enum class PlanKind { NOVA, REVISAO, REFORCO }
+enum class PlanKind { NOVA, REVISAO, REFORCO, CONTRASTE }
 
 data class PlanItem(val fact: Fact, val kind: PlanKind, val intro: Boolean = false)
 
@@ -62,6 +64,7 @@ object Learning {
     const val MASTERED_BOX = 5
     const val MAX_NEW = 4
     const val SESSION_SIZE = 24
+    const val MAX_CONTRAST = 3
 
     /** Dias até a próxima revisão para cada caixa. */
     private val INTERVAL = intArrayOf(0, 0, 1, 3, 7, 14, 30)
@@ -95,7 +98,8 @@ object Learning {
         for (a in answers) {
             val fact = Fact(a.a, a.b)
             val day = Instant.ofEpochMilli(a.timestamp).atZone(zone).toLocalDate()
-            val updated = step(mem.getValue(fact), a.correct, a.timeMs, day, a.mode)
+            val stepped = step(mem.getValue(fact), a.correct, a.timeMs, day, a.mode)
+            val updated = stepped.copy(confusedWith = if (a.correct) null else a.given?.let { neighbor(fact, it) } ?: stepped.confusedWith)
             mem[fact] = updated
             // No diagnóstico só uma das ordens é perguntada: a outra herda o resultado.
             if (a.mode == Mode.DIAGNOSTICO.name && fact.a != fact.b) {
@@ -130,6 +134,16 @@ object Learning {
             lastSeen = day,
             lastTimeMs = timeMs,
         )
+    }
+
+    /**
+     * Conta cujo resultado é [given], a mais parecida com [f] (ex.: 7 × 8 respondido 54 → 6 × 9).
+     * Treinar as duas juntas ajuda a separar as respostas que o cérebro mistura.
+     */
+    fun neighbor(f: Fact, given: Int): Fact? {
+        if (given == f.answer) return null
+        return Fact.ALL.filter { it.answer == given && it.a <= it.b && it != f && it != partner(f) }
+            .minByOrNull { minOf(kotlin.math.abs(it.a - f.a) + kotlin.math.abs(it.b - f.b), kotlin.math.abs(it.a - f.b) + kotlin.math.abs(it.b - f.a)) }
     }
 
     fun diagnosed(mem: Map<Fact, Memory>): Boolean = mem.values.count { it.box > 0 } >= 20
@@ -169,6 +183,18 @@ object Learning {
             list.add((start + 5).coerceAtMost(list.size), PlanItem(f, PlanKind.NOVA))
             seq = list
         }
+        // Contraste: logo depois de uma conta que costuma ser trocada, a "vizinha" que causa a troca.
+        val inPlan = seq.map { it.fact }.toMutableSet()
+        var added = 0
+        seq.filter { it.kind == PlanKind.REVISAO }.mapNotNull { r -> mem.getValue(r.fact).confusedWith?.let { r to it } }
+            .forEach { (r, n) ->
+                if (added >= MAX_CONTRAST || n in inPlan || partner(n) in inPlan) return@forEach
+                added++
+                val list = seq.toMutableList()
+                list.add(list.indexOf(r) + 1, PlanItem(n, PlanKind.CONTRASTE))
+                inPlan += n
+                seq = list
+            }
         return DailyPlan(seq, due = due.size, new = newFacts.size)
     }
 
@@ -197,6 +223,13 @@ object Learning {
 
 /** Dica para lembrar cada conta (mostrada ao apresentar uma conta nova e depois de um erro). */
 object Tips {
+    /** Dica depois de um erro: se a resposta dada é de outra conta, aponta a troca. */
+    fun afterMistake(f: Fact, given: Int?): String {
+        val n = given?.let { Learning.neighbor(f, it) }
+        val warn = if (n != null) "Cuidado: $given é ${n.a} × ${n.b}. " else ""
+        return warn + forFact(f)
+    }
+
     fun forFact(f: Fact): String {
         val (a, b) = f.a to f.b
         val ans = f.answer
