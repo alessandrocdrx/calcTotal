@@ -201,6 +201,8 @@ fun HomeScreen(
                 }
             }
 
+            if ((o?.attempts ?: 0) > 0) ReminderInviteCard(vm.settings, Modifier.fillMaxWidth())
+
             Text("Treinos rápidos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickCard("🔁", "Repetir último", vm.settings.config.mode.title, Modifier.weight(1f), onStartDirect)

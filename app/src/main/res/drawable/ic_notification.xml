@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da notificação: o cronômetro com raio do ícone do app, recortado para 24 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="58" android:viewportHeight="58">
+    <group android:translateX="-25" android:translateY="-26">
+    <path android:fillColor="#FFFFFF" android:pathData="M48,29 a2,2 0 0 1 2,-2 h8 a2,2 0 0 1 2,2 v2 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 z M51.5,32 h5 v4 h-5 z M70,38.5 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M30,58 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 Z M35,58 a19,19 0 1,0 38,0 a19,19 0 1,0 -38,0 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M58,40 L44,61 L53,61 L49,76 L64,53 L55,53 Z" />
+</group>
+</vector>
