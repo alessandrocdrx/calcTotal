@@ -36,6 +36,8 @@ Siga o tema do celular ou escolha.
 
 📴 SEM INTERNET, SEM ANÚNCIOS, SEM CADASTRO
 Tudo fica no seu celular. O progresso volta sozinho ao trocar de celular (backup do Android).
+
+Criado por alessandrocdrx.
 ```
 
 ## Configurações da loja

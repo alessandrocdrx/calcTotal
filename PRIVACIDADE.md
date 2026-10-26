@@ -2,7 +2,7 @@
 
 Última atualização: 26 de outubro de 2026
 
-O calcTotal é um app para treinar a tabuada, criado por **Alessandro (alessandrocdrx)**
+O calcTotal é um app para treinar a tabuada, criado por **alessandrocdrx**
 (https://github.com/alessandrocdrx). Esta política vale para o app Android publicado no Google Play.
 
 ## Resumo

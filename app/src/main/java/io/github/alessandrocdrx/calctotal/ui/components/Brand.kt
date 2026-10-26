@@ -171,7 +171,7 @@ fun MenuSheet(
             Spacer(Modifier.height(2.dp))
             MenuRow("⚙️", "Ajustes", "Meta do dia, sons, voz e lembrete", onSettings)
             MenuRow("💡", "Como funciona", "Por que o treino do dia ajuda a decorar", onHow)
-            MenuRow("ℹ️", "Sobre o calcTotal", "Versão e autor", onAbout)
+            MenuRow("ℹ️", "Sobre o calcTotal", "Versão, autor e créditos", onAbout)
         }
     }
 }
@@ -218,8 +218,14 @@ fun AboutDialog(version: String, onDismiss: () -> Unit) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CalcLogo(72.dp)
                 BrandName(26)
-                Text("Treino de tabuada com memória espaçada.\nEm breve: soma, subtração e divisão.", textAlign = TextAlign.Center)
-                Text("Versão $version · por Alessandro", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Mesmo padrão do "Sobre" do geoTotal: subtítulo e versão, autor, o que o app promete e créditos.
+                Text("Tabuada e Cálculo · versão $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(buildAnnotatedString { append("Criado por "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("alessandrocdrx") }; append(".") })
+                Text("Sem anúncios, sem cadastro e funciona sem internet.", textAlign = TextAlign.Center)
+                Text(
+                    "Créditos: reconhecimento de voz e leitura em voz alta do próprio Android.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                )
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
