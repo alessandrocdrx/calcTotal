@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Tabuada"
+rootProject.name = "calcTotal"
 include(":app")

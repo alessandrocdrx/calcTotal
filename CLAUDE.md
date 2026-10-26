@@ -1,4 +1,6 @@
-# Tabuada
+# calcTotal
+
+Repositório: `alessandrocdrx/calcTotal` (antigo `tabuada`).
 
 App Android nativo (pt-BR) para dominar a tabuada de 1 a 10 com método baseado em memória:
 diagnóstico, treino do dia com repetição espaçada (caixas de Leitner), truques por conta, XP e conquistas.

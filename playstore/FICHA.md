@@ -43,7 +43,7 @@ Tudo fica no seu celular. O progresso volta sozinho ao trocar de celular (backup
 - **Categoria:** Educação
 - **Tags:** Educação, Matemática, Educativo
 - **E-mail de contato:** o seu e-mail de desenvolvedor
-- **Política de privacidade (URL):** https://github.com/alessandrocdrx/tabuada/blob/main/PRIVACIDADE.md
+- **Política de privacidade (URL):** https://github.com/alessandrocdrx/calcTotal/blob/main/PRIVACIDADE.md
   - Se o repositório virar privado, esse link para de abrir. Antes disso, publique a política num
     lugar público (por exemplo, uma página no repositório do geoTotal) e troque a URL aqui.
 
