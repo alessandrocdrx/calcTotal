@@ -16,6 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -101,6 +105,20 @@ fun BrandTitle() {
         Spacer(Modifier.width(8.dp))
         BrandName()
     }
+}
+
+/**
+ * Barra de topo das telas internas, com a mesma letra do "calcTotal" do Início: título grosso e
+ * "←" que volta. Assim todas as telas parecem do mesmo app.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScreenTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    TopAppBar(
+        title = { Text(title, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.3).sp, maxLines = 1) },
+        navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
+        actions = actions,
+    )
 }
 
 /** Botão "☰ Menu" do topo: com a palavra escrita, para ninguém ficar em dúvida. */

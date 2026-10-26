@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.alessandro.tabuada.MainActivity
 import com.alessandro.tabuada.domain.InputMethod
@@ -14,6 +15,7 @@ import com.alessandro.tabuada.domain.Mode
 import com.alessandro.tabuada.domain.TrainingConfig
 import org.junit.Rule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import com.alessandro.tabuada.domain.ThemeMode
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,6 +93,25 @@ open class ScreensTest {
         capture("06_escolha_pronto")
     }
 
+    @Test fun etapas_do_treinar_sao_botoes() {
+        launch()
+        rule.click("Montar meu treino ›")
+        rule.waitText("Qual treino?")
+        rule.click("Em ordem: 1 → 10")
+        rule.waitText("Quais tabuadas?")
+        // pular direto para a última etapa, e depois voltar para a primeira, tocando nas etapas
+        rule.click("Começar")
+        rule.waitText("Tudo pronto")
+        rule.click("Nível")
+        rule.waitText("Qual treino?")
+        // sem nenhuma tabuada escolhida, não dá para pular adiante
+        rule.click("Em ordem: 1 → 10")
+        rule.click("Nenhuma")
+        rule.click("Começar")
+        rule.advance(300)
+        assertTrue(rule.onAllNodesWithText("Tudo pronto").fetchSemanticsNodes().isEmpty())
+    }
+
     @Test fun misturar_as_tabuadas_no_resumo() {
         launch()
         rule.waitText("Montar meu treino ›")
@@ -135,6 +156,8 @@ open class ScreensTest {
         launch(seed = true)
         rule.waitText("Progresso")
         rule.click("Progresso")
+        // o topo da tela tem o mesmo nome da aba
+        rule.waitFor("aba Progresso marcada") { rule.onAllNodesWithText("Progresso").fetchSemanticsNodes().size >= 2 }
         rule.waitTextMatching(Regex("""· [1-9]\d* XP · faltam"""))
         rule.advance(1500)
         capture("13_stats_jornada")

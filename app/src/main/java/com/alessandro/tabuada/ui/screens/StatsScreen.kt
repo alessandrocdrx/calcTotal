@@ -45,6 +45,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.alessandro.tabuada.ui.components.ScreenTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -89,7 +90,7 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsViewModel = viewModel()) {
+fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsViewModel = viewModel()) {
     val stats by vm.stats.collectAsState()
     val sessions by vm.sessions.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -98,11 +99,10 @@ fun StatsScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsView
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Estatísticas") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
-            )
+            // Progresso é uma das abas de baixo, como no Início: o nome e as abas são os mesmos.
+            ScreenTopBar("Progresso")
         },
+        bottomBar = { MainTabs(selected = 2, onHome = onHome, onTrain = onTrain, onStats = {}) },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {

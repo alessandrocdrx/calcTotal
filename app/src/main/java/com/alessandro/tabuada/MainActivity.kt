@@ -99,7 +99,11 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             )
         }
         composable("stats") {
-            StatsScreen(onBack = { nav.back() }, onOpenSession = { nav.go("result/$it") })
+            StatsScreen(
+                onHome = { nav.popBackStack("home", inclusive = false) },
+                onTrain = { nav.go("setup") { popUpTo("home") } },
+                onOpenSession = { nav.go("result/$it") },
+            )
         }
         composable("settings") {
             SettingsScreen(onBack = { nav.back() })

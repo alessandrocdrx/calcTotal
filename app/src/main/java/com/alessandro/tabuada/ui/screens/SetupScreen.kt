@@ -67,6 +67,7 @@ import com.alessandro.tabuada.domain.QuestionGenerator
 import com.alessandro.tabuada.domain.TrainingConfig
 import com.alessandro.tabuada.domain.pct
 import com.alessandro.tabuada.ui.components.SectionTitle
+import com.alessandro.tabuada.ui.components.ScreenTopBar
 import kotlin.math.roundToInt
 
 private val STEPS = listOf("Nível", "Tabuadas", "Resposta", "Começar")
@@ -106,11 +107,8 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, fromGame: Boolean = fal
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Escolha seu treino") },
-                // O ícone do topo sempre leva à tela inicial; o "← Voltar" de baixo volta um passo.
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.Home, "Tela inicial") } },
-            )
+            // A seta do topo sempre leva ao Início; o "← Voltar" de baixo volta um passo.
+            ScreenTopBar("Treinar", onBack)
         },
         bottomBar = {
             val label = when (step) {
@@ -139,7 +137,7 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, fromGame: Boolean = fal
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Stepper(step, skipTables = !config.mode.usesTables) { step = it }
+            Stepper(step, skipTables = !config.mode.usesTables, canGoAhead = !config.mode.usesTables || config.tables.isNotEmpty()) { step = it }
             HorizontalDivider()
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(scroll),
@@ -202,15 +200,16 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, fromGame: Boolean = fal
     }
 }
 
+/** As etapas também são botões: dá para voltar ou pular para frente, se a escolha já permite. */
 @Composable
-private fun Stepper(step: Int, skipTables: Boolean, onStep: (Int) -> Unit) {
+private fun Stepper(step: Int, skipTables: Boolean, canGoAhead: Boolean, onStep: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp)) {
         STEPS.forEachIndexed { i, t ->
             val skipped = skipTables && i == 1
             val done = i < step && !skipped
             val current = i == step
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = i < step && !skipped) { onStep(i) }.padding(2.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = i != step && !skipped && (i < step || i <= 1 || canGoAhead)) { onStep(i) }.padding(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
