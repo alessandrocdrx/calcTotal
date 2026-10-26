@@ -72,6 +72,11 @@ import io.github.alessandrocdrx.calctotal.ui.components.BrandTitle
 import io.github.alessandrocdrx.calctotal.ui.components.HowItWorksDialog
 import io.github.alessandrocdrx.calctotal.ui.components.MenuButton
 import io.github.alessandrocdrx.calctotal.ui.components.MenuSheet
+import io.github.alessandrocdrx.calctotal.ui.components.TourOverlay
+import io.github.alessandrocdrx.calctotal.ui.components.TourSpot
+import io.github.alessandrocdrx.calctotal.ui.components.WelcomeDialog
+import io.github.alessandrocdrx.calctotal.ui.components.rememberTourState
+import io.github.alessandrocdrx.calctotal.ui.components.tourSpot
 import java.time.LocalDate
 
 /**
@@ -109,11 +114,16 @@ fun HomeScreen(
     val level = Gamification.level(xp)
     val streak = o?.currentDayStreak ?: 0
 
+    val tour = rememberTourState()
+    var welcomeSeen by rememberSaveable { mutableStateOf(vm.settings.welcomeSeen) }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            TopAppBar(title = { BrandTitle() }, actions = { MenuButton { menu = true } })
+            TopAppBar(title = { BrandTitle() }, actions = { MenuButton(Modifier.tourSpot(tour, TourSpot.MENU)) { menu = true } })
         },
-        bottomBar = { MainTabs(selected = 0, onHome = {}, onTrain = onTrain, onStats = onStats) },
+        bottomBar = {
+            Box(Modifier.tourSpot(tour, TourSpot.ABAS)) { MainTabs(selected = 0, onHome = {}, onTrain = onTrain, onStats = onStats) }
+        },
     ) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
@@ -122,7 +132,7 @@ fun HomeScreen(
             Spacer(Modifier.height(0.dp))
             // Progresso compacto: contas dominadas, sequência, nível e a meta de hoje
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
+                Modifier.fillMaxWidth().tourSpot(tour, TourSpot.PROGRESSO).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -168,7 +178,7 @@ fun HomeScreen(
             }
             val dailyMode = when { !diagnosed -> Mode.DIAGNOSTICO; plan != null && plan.items.isNotEmpty() -> Mode.TREINO_DO_DIA; else -> Mode.TREINO_INTELIGENTE }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth().tourSpot(tour, TourSpot.TREINO_DO_DIA).clip(RoundedCornerShape(20.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF5B2BE0), Color(0xFF8A3FD6), Color(0xFFC2479E))))
                     .clickable { quick(dailyMode) }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -189,11 +199,13 @@ fun HomeScreen(
                     "JOGOS", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = onTrain) { Text("Montar meu treino ›", fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onTrain, modifier = Modifier.tourSpot(tour, TourSpot.MONTAR)) { Text("Montar meu treino ›", fontWeight = FontWeight.Bold) }
             }
-            Game.entries.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { g -> GameTile(g, Modifier.weight(1f).fillMaxHeight()) { onGame(g.mode) } }
+            Column(Modifier.tourSpot(tour, TourSpot.JOGOS), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Game.entries.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { g -> GameTile(g, Modifier.weight(1f).fillMaxHeight()) { onGame(g.mode) } }
+                    }
                 }
             }
 
@@ -221,6 +233,18 @@ fun HomeScreen(
             Spacer(Modifier.height(8.dp))
         }
     }
+        TourOverlay(tour) {}
+    }
+
+    // Primeira vez no app (sem nenhuma resposta ainda): boas-vindas com o diagnóstico, só olhar ou o tour
+    if (!welcomeSeen && !tour.running && stats != null && (o?.attempts ?: 0) == 0) {
+        fun seen() { welcomeSeen = true; vm.settings.welcomeSeen = true }
+        WelcomeDialog(
+            onDiagnosis = { seen(); quick(Mode.DIAGNOSTICO) },
+            onExplore = { seen() },
+            onTour = { seen(); tour.start() },
+        )
+    }
 
     if (menu) {
         MenuSheet(
@@ -228,6 +252,7 @@ fun HomeScreen(
             onTheme = { app.setTheme(it) },
             onSettings = { menu = false; onSettings() },
             onHow = { menu = false; dialog = "how" },
+            onTour = { menu = false; tour.start() },
             onAbout = { menu = false; dialog = "about" },
             onDismiss = { menu = false },
         )

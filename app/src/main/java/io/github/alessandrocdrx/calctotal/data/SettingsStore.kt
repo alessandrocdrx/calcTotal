@@ -56,6 +56,11 @@ class SettingsStore(context: Context) {
         get() = runCatching { ThemeMode.valueOf(prefs.getString("theme", ThemeMode.AUTO.name)!!) }.getOrDefault(ThemeMode.AUTO)
         set(v) = prefs.edit().putString("theme", v.name).apply()
 
+    /** Já viu as boas-vindas da primeira vez. */
+    var welcomeSeen: Boolean
+        get() = prefs.getBoolean("welcomeSeen", false)
+        set(v) = prefs.edit().putBoolean("welcomeSeen", v).apply()
+
     var dailyGoal: Int
         get() = prefs.getInt("dailyGoal", 100)
         set(v) = prefs.edit().putInt("dailyGoal", v).apply()
