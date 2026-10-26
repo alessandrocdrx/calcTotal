@@ -33,6 +33,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import com.alessandro.tabuada.ui.components.brandChipColors
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -414,7 +415,7 @@ private fun ModeCard(mode: Mode, selected: Boolean, info: String?, onClick: () -
 @Composable
 private fun <T> ChipChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
+        options.forEach { o -> FilterChip(colors = brandChipColors(), selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
     }
 }
 
