@@ -10,7 +10,9 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.alessandro.tabuada"
+        // Identificador na Play Store: nunca muda depois da primeira publicação. Segue o padrão do
+        // geoTotal (endereço do GitHub do autor). O pacote do código continua com.alessandro.tabuada.
+        applicationId = "io.github.alessandrocdrx.calctotal"
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
