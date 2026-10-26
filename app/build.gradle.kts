@@ -15,7 +15,8 @@ android {
         applicationId = "io.github.alessandrocdrx.calctotal"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        // Para lançar: aumentar os dois e pôr [release] na mensagem do commit.
+        versionCode = 1
         versionName = "1.0"
     }
 
@@ -28,12 +29,27 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Chave de upload da Play Store. Vem das variáveis de ambiente, que o workflow preenche a
+        // partir dos Secrets do GitHub. Nunca cai na chave de debug: sem a chave, o release sai sem
+        // assinatura e o workflow de lançamento para com erro antes disso.
+        val keystore = System.getenv("CALCTOTAL_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+        if (keystore != null) {
+            create("release") {
+                storeFile = keystore
+                storePassword = System.getenv("CALCTOTAL_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CALCTOTAL_KEY_ALIAS")
+                keyPassword = System.getenv("CALCTOTAL_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 encolhe o app (tira código não usado das bibliotecas).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     compileOptions {
