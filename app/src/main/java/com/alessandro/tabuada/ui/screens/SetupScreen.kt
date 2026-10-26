@@ -74,10 +74,10 @@ private val STEPS = listOf("Nível", "Tabuadas", "Resposta", "Começar")
 /** Escolha do treino em passos: nível → tabuadas → como responder → resumo. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = viewModel()) {
+fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, fromGame: Boolean = false, vm: StatsViewModel = viewModel()) {
     val context = LocalContext.current
     var config by remember { mutableStateOf(vm.settings.config.let { if (it.mode == Mode.PERSONALIZADO) it.copy(mode = Mode.CRESCENTE) else it }) }
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    var step by rememberSaveable { mutableIntStateOf(if (fromGame) 1 else 0) }
     val stats by vm.stats.collectAsState()
     val sessions by vm.sessions.collectAsState()
     var voiceDenied by remember { mutableStateOf(false) }

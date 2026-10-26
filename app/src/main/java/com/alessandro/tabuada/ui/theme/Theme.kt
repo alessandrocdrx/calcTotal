@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.alessandro.tabuada.domain.ThemeMode
 
 val Good = Color(0xFF2F9E6E)
 val Bad = Color(0xFFD9534F)
@@ -56,8 +57,8 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun TabuadaTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun TabuadaTheme(theme: ThemeMode = ThemeMode.AUTO, content: @Composable () -> Unit) {
+    val dark = when (theme) { ThemeMode.AUTO -> isSystemInDarkTheme(); ThemeMode.CLARO -> false; ThemeMode.ESCURO -> true }
     // Cores fixas da marca (não as do papel de parede), para o app ter identidade própria.
     val colors = if (dark) DarkColors else LightColors
     MaterialTheme(
