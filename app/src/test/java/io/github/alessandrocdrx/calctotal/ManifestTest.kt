@@ -30,6 +30,11 @@ class ManifestTest {
         )
     }
 
+    @Test fun alvo_exigido_pela_play_store() {
+        // desde 31/08/2026 a Play Store só aceita app novo ou atualização com alvo Android 16 (API 36)
+        assertTrue(ctx.applicationInfo.targetSdkVersion >= 36)
+    }
+
     @Test fun identificador_da_play_store() {
         assertEquals("io.github.alessandrocdrx.calctotal", ctx.packageName)
     }

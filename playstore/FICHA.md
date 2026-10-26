@@ -1,7 +1,15 @@
 # calcTotal — ficha da Play Store
 
-Tudo o que o Play Console pede, pronto para copiar. As imagens (ícone 512×512, gráfico de recursos
-1024×500 e as capturas de tela) são enviadas direto no Play Console.
+Tudo o que o Play Console pede, pronto para copiar.
+
+## Imagens (já prontas nesta pasta)
+
+- **Ícone do app** (512×512): `playstore/icone-512.png`
+- **Gráfico de recursos** (1024×500): `playstore/destaque-1024x500.png`
+- **Capturas do celular** (1080×1920, envie as 8 na ordem): `playstore/capturas/1_inicio.png` … `8_inicio_escuro.png`
+
+Para gerar de novo: `node scripts/loja/gerar.cjs` (ícone e destaque) e
+`./gradlew testDebugUnitTest --tests '*StoreShotsTest*'` (capturas em `app/build/shots/loja_*.png`).
 
 ## Detalhes do app
 
@@ -75,6 +83,19 @@ Criado por alessandrocdrx.
 - Iniciar ao ligar o celular: para o lembrete continuar funcionando depois de reiniciar.
 - Vibração: ao errar (pode desligar em Ajustes).
 
+## Notas da versão 1.0 (campo "Notas da versão", até 500 caracteres)
+
+```
+<pt-BR>
+Primeira versão do calcTotal:
+• Diagnóstico das 55 contas e Treino do dia com revisão na hora certa
+• Jogos: misturado, em ordem, pontos fracos e contra o relógio
+• Resposta digitando ou falando
+• Mapa 10×10, nível, XP e conquistas
+• Tema claro ou escuro e tour rápido de boas-vindas
+</pt-BR>
+```
+
 ## Como lançar uma versão
 
 1. Em `app/build.gradle.kts`, aumente `versionCode` (1, 2, 3…) e `versionName` ("1.0", "1.1"…).
@@ -89,6 +110,17 @@ Actions): `CALCTOTAL_KEYSTORE_BASE64`, `CALCTOTAL_KEYSTORE_PASSWORD`, `CALCTOTAL
 `CALCTOTAL_KEY_PASSWORD`. Sem eles, o lançamento para com erro. Guarde uma cópia do arquivo da chave
 e das senhas fora do GitHub: sem a chave de upload não dá para enviar versões novas (o Google só
 troca a chave mediante pedido no Play Console).
+
+## Passo a passo para o primeiro envio (teste fechado)
+
+1. **Secrets da chave de upload** no GitHub (seção abaixo). Pode ser a mesma chave do geoTotal.
+2. **Commit com `[release]`** na `main`: gera `calctotal.aab` na página de Releases (tag `v1.0`).
+3. **Play Console → Criar app**: nome `calcTotal: Tabuada e Cálculo`, idioma Português (Brasil),
+   App, Gratuito. (Mesmo com Premium futuro, o app é "Gratuito" com compra dentro do app.)
+4. **Painel → Configurar o app**: preencha cada item com as respostas de "Conteúdo do app" acima.
+5. **Presença na loja → Página principal**: descrições e imagens desta ficha.
+6. **Testes → Teste fechado**: crie a faixa, envie o `calctotal.aab`, cole as notas da versão.
+7. Siga os passos de "Teste fechado" abaixo.
 
 ## Teste fechado (12 testadores por 14 dias)
 

@@ -7,14 +7,14 @@ plugins {
 
 android {
     namespace = "io.github.alessandrocdrx.calctotal"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         // Identificador na Play Store: nunca muda depois da primeira publicação. Segue o padrão do
         // geoTotal (endereço do GitHub do autor).
         applicationId = "io.github.alessandrocdrx.calctotal"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // Para lançar: aumentar os dois e pôr [release] na mensagem do commit.
         versionCode = 1
         versionName = "1.0"
