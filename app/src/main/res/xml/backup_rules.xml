@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup automático do Android (até Android 11): leva o histórico de respostas (banco Room) e os
+     ajustes. Ao trocar de celular ou reinstalar com a mesma conta Google, o progresso volta sozinho. -->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="tabuada.xml" />
+</full-backup-content>

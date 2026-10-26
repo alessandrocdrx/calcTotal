@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup na nuvem e transferência para um celular novo (Android 12+): o mesmo de backup_rules.xml. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="tabuada.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="tabuada.xml" />
+    </device-transfer>
+</data-extraction-rules>
