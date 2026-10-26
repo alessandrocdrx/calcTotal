@@ -94,7 +94,6 @@ data class TrainingConfig(
     /** 0 = sem limite. */
     val timeLimitSeconds: Int = 0,
     val repeatMistakes: Boolean = true,
-    val autoConfirm: Boolean = false,
     val sprintSeconds: Int = 60,
     val customFacts: List<Fact> = emptyList(),
 ) {

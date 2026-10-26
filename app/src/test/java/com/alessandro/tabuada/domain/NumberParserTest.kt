@@ -60,4 +60,15 @@ class NumberParserTest {
         assertEquals(null, NumberParser.wrongSoFar("cem", 100, 10, 10))
         assertEquals(null, NumberParser.wrongSoFar("", 21, 3, 7))
     }
+
+    @Test fun `teclado envia sozinho, sem OK`() {
+        assertEquals(false, NumberParser.typedReady("", 56))
+        assertEquals(false, NumberParser.typedReady("5", 56)) // ainda pode ser 56
+        assertEquals(true, NumberParser.typedReady("56", 56))
+        assertEquals(true, NumberParser.typedReady("57", 56))
+        assertEquals(true, NumberParser.typedReady("4", 56)) // não tem como virar 56: erro na hora
+        assertEquals(true, NumberParser.typedReady("9", 9))
+        assertEquals(false, NumberParser.typedReady("10", 100))
+        assertEquals(true, NumberParser.typedReady("100", 100))
+    }
 }

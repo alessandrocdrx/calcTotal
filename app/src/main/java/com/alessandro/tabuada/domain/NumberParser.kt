@@ -111,6 +111,16 @@ object NumberParser {
         return if (canGrow) null else n
     }
 
+    /**
+     * No teclado a resposta vai sozinha, sem "OK": quando chega na quantidade de dígitos da resposta
+     * ou quando o que foi digitado já não tem como virar a resposta (erro na hora, como na voz).
+     */
+    fun typedReady(typed: String, expected: Int): Boolean {
+        if (typed.isEmpty()) return false
+        val e = expected.toString()
+        return typed.length >= e.length || !e.startsWith(typed)
+    }
+
     fun parse(text: String): Result {
         val norm = normalize(text)
         val nums = numbers(text)

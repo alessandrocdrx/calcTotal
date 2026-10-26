@@ -25,7 +25,6 @@ class SettingsStore(context: Context) {
                 readAloud = prefs.getBoolean("readAloud", d.readAloud),
                 timeLimitSeconds = prefs.getInt("timeLimit", d.timeLimitSeconds),
                 repeatMistakes = prefs.getBoolean("repeat", d.repeatMistakes),
-                autoConfirm = prefs.getBoolean("autoConfirm", d.autoConfirm),
                 sprintSeconds = prefs.getInt("sprint", d.sprintSeconds),
                 customFacts = prefs.getString("custom", "")!!.split(";").mapNotNull { pair ->
                     val p = pair.split("x").mapNotNull { it.toIntOrNull() }
@@ -44,7 +43,6 @@ class SettingsStore(context: Context) {
                 .putBoolean("readAloud", c.readAloud)
                 .putInt("timeLimit", c.timeLimitSeconds)
                 .putBoolean("repeat", c.repeatMistakes)
-                .putBoolean("autoConfirm", c.autoConfirm)
                 .putInt("sprint", c.sprintSeconds)
                 .putString("custom", c.customFacts.joinToString(";") { "${it.a}x${it.b}" })
                 .apply()

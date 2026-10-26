@@ -332,9 +332,6 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
                     ToggleRow("Ler a pergunta em voz alta", "O cronômetro começa ao terminar a leitura", config.readAloud) {
                         onChange(config.copy(readAloud = it))
                     }
-                    ToggleRow("Confirmar sozinho", "Envia assim que digitar a quantidade de dígitos da resposta", config.autoConfirm) {
-                        onChange(config.copy(autoConfirm = it))
-                    }
                 }
                 if (config.mode != Mode.CONTRA_O_RELOGIO && config.mode != Mode.DIAGNOSTICO) {
                     ToggleRow(
