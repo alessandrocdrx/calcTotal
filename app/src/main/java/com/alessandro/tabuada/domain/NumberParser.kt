@@ -111,6 +111,14 @@ object NumberParser {
         return if (canGrow) null else n
     }
 
+    /**
+     * No teclado a resposta vai sozinha, sem "OK", quando chega na quantidade de dígitos da resposta.
+     * Mesmo com o primeiro dígito já errado, espera completar: a pessoa termina o raciocínio e a
+     * estatística guarda o número que ela pensou.
+     */
+    fun typedReady(typed: String, expected: Int): Boolean =
+        typed.isNotEmpty() && typed.length >= expected.toString().length
+
     fun parse(text: String): Result {
         val norm = normalize(text)
         val nums = numbers(text)

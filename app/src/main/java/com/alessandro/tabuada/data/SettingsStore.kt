@@ -4,6 +4,7 @@ import android.content.Context
 import com.alessandro.tabuada.domain.Fact
 import com.alessandro.tabuada.domain.InputMethod
 import com.alessandro.tabuada.domain.Mode
+import com.alessandro.tabuada.domain.ThemeMode
 import com.alessandro.tabuada.domain.TrainingConfig
 
 /** Guarda a última configuração de treino e as preferências do usuário. */
@@ -25,7 +26,6 @@ class SettingsStore(context: Context) {
                 readAloud = prefs.getBoolean("readAloud", d.readAloud),
                 timeLimitSeconds = prefs.getInt("timeLimit", d.timeLimitSeconds),
                 repeatMistakes = prefs.getBoolean("repeat", d.repeatMistakes),
-                autoConfirm = prefs.getBoolean("autoConfirm", d.autoConfirm),
                 sprintSeconds = prefs.getInt("sprint", d.sprintSeconds),
                 customFacts = prefs.getString("custom", "")!!.split(";").mapNotNull { pair ->
                     val p = pair.split("x").mapNotNull { it.toIntOrNull() }
@@ -44,11 +44,17 @@ class SettingsStore(context: Context) {
                 .putBoolean("readAloud", c.readAloud)
                 .putInt("timeLimit", c.timeLimitSeconds)
                 .putBoolean("repeat", c.repeatMistakes)
-                .putBoolean("autoConfirm", c.autoConfirm)
                 .putInt("sprint", c.sprintSeconds)
                 .putString("custom", c.customFacts.joinToString(";") { "${it.a}x${it.b}" })
                 .apply()
         }
+
+    /** Já escolheu algum treino antes (mostra o "Jogar de novo" no Início). */
+    val hasLastConfig: Boolean get() = prefs.contains("mode")
+
+    var theme: ThemeMode
+        get() = runCatching { ThemeMode.valueOf(prefs.getString("theme", ThemeMode.AUTO.name)!!) }.getOrDefault(ThemeMode.AUTO)
+        set(v) = prefs.edit().putString("theme", v.name).apply()
 
     var dailyGoal: Int
         get() = prefs.getInt("dailyGoal", 100)

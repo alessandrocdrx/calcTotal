@@ -4,7 +4,12 @@ import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavController
 import androidx.lifecycle.Lifecycle
+import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import com.alessandro.tabuada.domain.ThemeMode
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,7 +31,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { TabuadaTheme { AppNav() } }
+        val app = application as TabuadaApp
+        setContent {
+            val theme = app.theme.value
+            val dark = when (theme) { ThemeMode.AUTO -> isSystemInDarkTheme(); ThemeMode.CLARO -> false; ThemeMode.ESCURO -> true }
+            // Ícones da barra de status acompanham o tema escolhido, não só o do celular.
+            LaunchedEffect(dark) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(style, style)
+            }
+            TabuadaTheme(theme) { AppNav() }
+        }
     }
 }
 
@@ -46,14 +61,26 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         composable("home") {
             HomeScreen(
                 onTrain = { nav.go("setup") },
+                onGame = { mode ->
+                    val app = nav.context.applicationContext as TabuadaApp
+                    app.settings.config = app.settings.config.copy(mode = mode)
+                    nav.go("setup?jogo=true")
+                },
                 onStartDirect = { nav.go("training") },
                 onStats = { nav.go("stats") },
                 onSettings = { nav.go("settings") },
             )
         }
-        composable("setup") {
+        composable(
+            "setup?jogo={jogo}",
+            arguments = listOf(navArgument("jogo") { type = NavType.BoolType; defaultValue = false }),
+        ) { entry ->
             // Ao começar, a escolha sai da pilha: terminar ou sair do treino volta para o início.
-            SetupScreen(onBack = { nav.back() }, onStart = { nav.go("training") { popUpTo("home") } })
+            // Vindo de um jogo do Início, o modo já está escolhido e a escolha começa nas tabuadas.
+            SetupScreen(
+                onBack = { nav.back() }, onStart = { nav.go("training") { popUpTo("home") } },
+                fromGame = entry.arguments?.getBoolean("jogo") ?: false,
+            )
         }
         composable("training") {
             TrainingScreen(
@@ -72,7 +99,11 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             )
         }
         composable("stats") {
-            StatsScreen(onBack = { nav.back() }, onOpenSession = { nav.go("result/$it") })
+            StatsScreen(
+                onHome = { nav.popBackStack("home", inclusive = false) },
+                onTrain = { nav.go("setup") { popUpTo("home") } },
+                onOpenSession = { nav.go("result/$it") },
+            )
         }
         composable("settings") {
             SettingsScreen(onBack = { nav.back() })

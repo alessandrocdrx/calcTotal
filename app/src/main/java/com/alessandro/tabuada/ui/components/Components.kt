@@ -34,6 +34,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Opção escolhida em roxo, a cor da marca (o padrão do Material puxaria o laranja, marrom no escuro). */
+@Composable
+fun brandChipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+)
+
 /** Ícone de cada modo, usado no menu e na escolha do treino. */
 val com.alessandro.tabuada.domain.Mode.icon: String
     get() = when (this) {

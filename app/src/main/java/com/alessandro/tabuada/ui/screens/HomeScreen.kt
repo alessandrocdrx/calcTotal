@@ -1,82 +1,99 @@
 package com.alessandro.tabuada.ui.screens
 
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.remember
-import androidx.compose.ui.text.style.TextOverflow
-import com.alessandro.tabuada.domain.Learning
-import com.alessandro.tabuada.domain.Gamification
-import com.alessandro.tabuada.domain.Stage
-import com.alessandro.tabuada.domain.Fact
-import com.alessandro.tabuada.domain.Memory
-import java.time.LocalDate
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
-import com.alessandro.tabuada.ui.components.icon
-import com.alessandro.tabuada.ui.theme.BrandOrange
-import com.alessandro.tabuada.ui.theme.BrandPink
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.alessandro.tabuada.TabuadaApp
+import com.alessandro.tabuada.domain.Fact
+import com.alessandro.tabuada.domain.Game
+import com.alessandro.tabuada.domain.Gamification
+import com.alessandro.tabuada.domain.Learning
+import com.alessandro.tabuada.domain.Memory
 import com.alessandro.tabuada.domain.Mode
-import com.alessandro.tabuada.domain.pct
-import com.alessandro.tabuada.domain.secs
-import com.alessandro.tabuada.ui.components.StatTile
+import com.alessandro.tabuada.domain.Stage
+import com.alessandro.tabuada.ui.components.AboutDialog
+import com.alessandro.tabuada.ui.components.BrandTitle
+import com.alessandro.tabuada.ui.components.HowItWorksDialog
+import com.alessandro.tabuada.ui.components.MenuButton
+import com.alessandro.tabuada.ui.components.MenuSheet
+import java.time.LocalDate
 
+/**
+ * Início: progresso compacto, o Treino do dia em destaque (a ação principal), os jogos à vista
+ * e "Jogar de novo". Embaixo, as abas Início · Treinar · Progresso.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     onTrain: () -> Unit,
+    onGame: (Mode) -> Unit,
     onStartDirect: () -> Unit,
     onStats: () -> Unit,
     onSettings: () -> Unit,
     vm: StatsViewModel = viewModel(),
 ) {
+    val app = LocalContext.current.applicationContext as TabuadaApp
     val stats by vm.stats.collectAsState()
     val o = stats?.overview
     val goal = vm.settings.dailyGoal
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var dialog by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun quick(mode: Mode, count: Int = 20) {
         vm.settings.config = vm.settings.config.copy(mode = mode, questionCount = count, tables = (1..10).toSet(), minMultiplier = 1, maxMultiplier = 10)
@@ -87,186 +104,201 @@ fun HomeScreen(
     val diagnosed = Learning.diagnosed(mem)
     val plan = remember(mem) { if (mem.isEmpty()) null else Learning.dailyPlan(mem, LocalDate.now()) }
     val counts = Learning.stageCounts(mem.ifEmpty { Fact.ALL.associateWith { Memory(it) } })
+    val mastered = counts[Stage.DOMINADA] ?: 0
     val xp = stats?.xp ?: 0
     val level = Gamification.level(xp)
+    val streak = o?.currentDayStreak ?: 0
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Tabuada", fontWeight = FontWeight.Black) },
-                actions = { IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Ajustes") } },
-            )
+            TopAppBar(title = { BrandTitle() }, actions = { MenuButton { menu = true } })
         },
+        bottomBar = { MainTabs(selected = 0, onHome = {}, onTrain = onTrain, onStats = onStats) },
     ) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Cartão principal: jornada até dominar as 100 contas + a ação do dia
+            Spacer(Modifier.height(0.dp))
+            // Progresso compacto: contas dominadas, sequência, nível e a meta de hoje
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(BrandOrange, BrandPink)))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Sua jornada", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall)
-                        Text("${counts[Stage.DOMINADA] ?: 0} de 100", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                        Text("contas dominadas", color = Color.White.copy(alpha = 0.9f))
-                        Text(
-                            "Nível $level · $xp XP · 🔥 ${o?.currentDayStreak ?: 0}",
-                            color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp),
-                        )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("$mastered de 100 dominadas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Pill("🔥 $streak ${if (streak == 1) "dia" else "dias"}", Color(0xFFE8642C))
+                            Pill("Nível $level · $xp XP", MaterialTheme.colorScheme.onSurface)
+                        }
                     }
                     Box(contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(
-                            progress = { (counts[Stage.DOMINADA] ?: 0) / 100f },
-                            modifier = Modifier.size(84.dp), strokeWidth = 9.dp,
-                            color = Color.White, trackColor = Color.White.copy(alpha = 0.3f),
+                            progress = { mastered / 100f }, modifier = Modifier.size(54.dp), strokeWidth = 6.dp,
+                            trackColor = MaterialTheme.colorScheme.outlineVariant,
                         )
-                        Text("${counts[Stage.DOMINADA] ?: 0}%", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("$mastered%", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
-                val (title, sub, action) = when {
-                    !diagnosed -> Triple(
-                        "Comece pelo diagnóstico",
-                        "As 55 contas uma vez cada (~4 min) para descobrir o que você já sabe de cor.",
-                        { quick(Mode.DIAGNOSTICO) },
-                    )
-                    plan != null && plan.items.isNotEmpty() -> Triple(
-                        "Treino do dia",
-                        listOfNotNull(
-                            plan.due.takeIf { it > 0 }?.let { "$it para revisar" },
-                            plan.new.takeIf { it > 0 }?.let { "$it novas" },
-                            "~${plan.minutes} min",
-                        ).joinToString(" · "),
-                        { quick(Mode.TREINO_DO_DIA) },
-                    )
-                    else -> Triple("Tudo em dia! 🎉", "Nada para revisar hoje. Quer um treino extra?", { quick(Mode.TREINO_INTELIGENTE) })
-                }
-                Button(
-                    onClick = action,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MaterialTheme.colorScheme.primary),
-                ) {
-                    Icon(Icons.Default.PlayArrow, null)
-                    Column(Modifier.padding(start = 8.dp).weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(sub, style = MaterialTheme.typography.labelMedium, color = Color(0xFF5E5A6B))
-                    }
-                }
+                val today = o?.todayAttempts ?: 0
+                Text(
+                    "Meta de hoje: $today de $goal contas${if (today >= goal) " ✓" else ""}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LinearProgressIndicator(
+                    progress = { (today / goal.toFloat()).coerceAtMost(1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    trackColor = MaterialTheme.colorScheme.outlineVariant,
+                )
             }
 
-            // Segunda ação mais usada: escolher o treino. Cartão com cara de botão, logo abaixo do principal.
-            Card(
-                Modifier.fillMaxWidth().clickable(onClick = onTrain),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            // A ação principal da tela: diagnóstico, treino do dia ou treino extra
+            val (tag, title, sub) = when {
+                !diagnosed -> Triple("Comece aqui", "Diagnóstico", "As 55 contas uma vez cada (~4 min) para ver o que você já sabe")
+                plan != null && plan.items.isNotEmpty() -> Triple(
+                    "Recomendado hoje", "Treino do dia",
+                    listOfNotNull(
+                        plan.due.takeIf { it > 0 }?.let { "$it para revisar" },
+                        plan.new.takeIf { it > 0 }?.let { "$it ${if (it == 1) "nova" else "novas"}" },
+                        "~${plan.minutes} min",
+                    ).joinToString(" · "),
+                )
+                else -> Triple("Tudo em dia hoje 🎉", "Treino extra", "Um treino rápido nos seus pontos fracos")
+            }
+            val dailyMode = when { !diagnosed -> Mode.DIAGNOSTICO; plan != null && plan.items.isNotEmpty() -> Mode.TREINO_DO_DIA; else -> Mode.TREINO_INTELIGENTE }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF5B2BE0), Color(0xFF8A3FD6), Color(0xFFC2479E))))
+                    .clickable { quick(dailyMode) }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("🧭", fontSize = 30.sp)
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text("Escolher outro treino", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("Misturado, em ordem, contra o relógio e mais", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    Text("›", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(tag.uppercase(), color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                    Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text(sub, color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodySmall)
+                }
+                Box(Modifier.padding(start = 12.dp).size(52.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.PlayArrow, "Começar", tint = Color(0xFF5B2BE0), modifier = Modifier.size(30.dp))
                 }
             }
 
-            // Onde cada conta está no caminho: barra empilhada + legenda
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("As 100 contas", fontWeight = FontWeight.Bold)
-                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(14.dp).clip(RoundedCornerShape(7.dp))) {
-                        Stage.entries.reversed().forEach { st ->
-                            val n = counts[st] ?: 0
-                            if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(stageColor(st)))
-                        }
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Stage.entries.reversed().forEach { st ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(10.dp).clip(CircleShape).background(stageColor(st)))
-                                Text(" ${st.label}: ${counts[st] ?: 0}", style = MaterialTheme.typography.bodySmall, softWrap = false)
-                            }
-                        }
-                    }
+            // Os jogos ficam à vista; "Montar meu treino" leva à escolha completa
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "JOGOS", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onTrain) { Text("Montar meu treino ›", fontWeight = FontWeight.Bold) }
+            }
+            Game.entries.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { g -> GameTile(g, Modifier.weight(1f).fillMaxHeight()) { onGame(g.mode) } }
                 }
             }
 
-            val today = o?.todayAttempts ?: 0
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Row {
-                        Text("Meta de hoje", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                        Text("$today / $goal contas", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (vm.settings.hasLastConfig) {
+                val c = vm.settings.config
+                Card(
+                    onClick = onStartDirect, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("🔁", fontSize = 22.sp)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text("Jogar de novo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                c.mode.title + if (c.mode.usesTables) " · " + tablesLabel(c.tables) else "",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text("›", fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
                     }
-                    LinearProgressIndicator(
-                        progress = { (today / goal.toFloat()).coerceAtMost(1f) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)),
-                    )
                 }
             }
 
             if ((o?.attempts ?: 0) > 0) ReminderInviteCard(vm.settings, Modifier.fillMaxWidth())
-
-            Text("Treinos rápidos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickCard("🔁", "Repetir último", vm.settings.config.mode.title, Modifier.weight(1f), onStartDirect)
-                QuickCard(Mode.CONTRA_O_RELOGIO.icon, "Contra o relógio", "quantas em 60 s?", Modifier.weight(1f)) { quick(Mode.CONTRA_O_RELOGIO, 0) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickCard(Mode.MAIS_ERRADOS_ALEATORIO.icon, "Mais errados", "revise os erros", Modifier.weight(1f)) { quick(Mode.MAIS_ERRADOS_ALEATORIO, 15) }
-                QuickCard(Mode.DIAGNOSTICO.icon, "Diagnóstico", "refazer o raio-x", Modifier.weight(1f)) { quick(Mode.DIAGNOSTICO) }
-            }
-
-            Card(Modifier.fillMaxWidth().clickable(onClick = onStats)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("📊", fontSize = 30.sp)
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text("Estatísticas e conquistas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        val got = stats?.achievements.orEmpty().count { it.unlocked }
-                        Text("Jornada, mapa 10×10, evolução · $got/${stats?.achievements?.size ?: 12} conquistas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text("›", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-
-            val weak = stats?.weakest.orEmpty().take(5)
-            if (weak.isNotEmpty()) {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("🎯 Para focar agora", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        weak.forEach {
-                            Row {
-                                Text("${it.fact.label} = ${it.fact.answer}", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                Text("${pct(it.accuracy)} · ${secs(it.avgTimeMs)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        FilledTonalButton(onClick = { quick(Mode.MAIS_ERRADOS_ALEATORIO, 15) }, modifier = Modifier.padding(top = 6.dp)) {
-                            Text("Treinar esses agora")
-                        }
-                    }
-                }
-            }
-            stats?.insights?.firstOrNull()?.let {
-                Text("💡 $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+
+    if (menu) {
+        MenuSheet(
+            theme = app.theme.value,
+            onTheme = { app.setTheme(it) },
+            onSettings = { menu = false; onSettings() },
+            onHow = { menu = false; dialog = "how" },
+            onAbout = { menu = false; dialog = "about" },
+            onDismiss = { menu = false },
+        )
+    }
+    when (dialog) {
+        "how" -> HowItWorksDialog { dialog = null }
+        "about" -> AboutDialog(appVersion(app)) { dialog = null }
+    }
+}
+
+private fun appVersion(app: TabuadaApp): String =
+    runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "1.0"
+
+@Composable
+private fun Pill(text: String, color: Color) {
+    Text(
+        text, Modifier.clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp, vertical = 2.dp),
+        color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1,
+    )
+}
+
+@Composable
+private fun GameTile(g: Game, modifier: Modifier, onClick: () -> Unit) {
+    Card(
+        onClick = onClick, modifier = modifier.heightIn(min = 96.dp), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Text(g.icon, fontSize = 19.sp)
+            }
+            Text(g.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(g.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
+/** "1 a 6, 8 a 10" em vez de "1, 2, 3, 4, 5, 6, 8, 9, 10". */
+fun tablesLabel(tables: Set<Int>): String {
+    val t = tables.sorted()
+    if (t.size == 10) return "todas as tabuadas"
+    if (t.isEmpty()) return "nenhuma tabuada"
+    val parts = mutableListOf<String>()
+    var i = 0
+    while (i < t.size) {
+        var j = i
+        while (j + 1 < t.size && t[j + 1] == t[j] + 1) j++
+        parts += when { j - i >= 2 -> "${t[i]} a ${t[j]}"; j > i -> "${t[i]}, ${t[j]}"; else -> "${t[i]}" }
+        i = j + 1
+    }
+    return (if (t.size == 1) "tabuada do " else "tabuadas ") + parts.joinToString(", ")
+}
+
+private val ChartIcon: ImageVector = ImageVector.Builder("progresso", 24.dp, 24.dp, 24f, 24f).path(
+    stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+) {
+    moveTo(4f, 20f); lineTo(4f, 10f); moveTo(10f, 20f); lineTo(10f, 4f); moveTo(16f, 20f); lineTo(16f, 12f); moveTo(22f, 20f); lineTo(2f, 20f)
+}.build()
+
+/** Abas de baixo: Início · Treinar · Progresso. */
 @Composable
-private fun QuickCard(icon: String, title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
-    Card(
-        modifier.clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Column(Modifier.padding(14.dp).fillMaxWidth()) {
-            Text(icon, fontSize = 26.sp)
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+fun MainTabs(selected: Int, onHome: () -> Unit, onTrain: () -> Unit, onStats: () -> Unit) {
+    // O destaque da aba usa o roxo da marca (o padrão do Material puxaria o laranja secundário).
+    val colors = NavigationBarItemDefaults.colors(
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    )
+    NavigationBar {
+        NavigationBarItem(selected = selected == 0, onClick = onHome, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Início") }, colors = colors)
+        NavigationBarItem(selected = selected == 1, onClick = onTrain, icon = { Icon(Icons.Default.PlayArrow, null) }, label = { Text("Treinar") }, colors = colors)
+        NavigationBarItem(selected = selected == 2, onClick = onStats, icon = { Icon(ChartIcon, null) }, label = { Text("Progresso") }, colors = colors)
     }
 }

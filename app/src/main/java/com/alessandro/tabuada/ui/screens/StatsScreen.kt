@@ -35,6 +35,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import com.alessandro.tabuada.ui.components.brandChipColors
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +46,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.alessandro.tabuada.ui.components.ScreenTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -89,7 +91,7 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsViewModel = viewModel()) {
+fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsViewModel = viewModel()) {
     val stats by vm.stats.collectAsState()
     val sessions by vm.sessions.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -98,11 +100,10 @@ fun StatsScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsView
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Estatísticas") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
-            )
+            // Progresso é uma das abas de baixo, como no Início: o nome e as abas são os mesmos.
+            ScreenTopBar("Progresso")
         },
+        bottomBar = { MainTabs(selected = 2, onHome = onHome, onTrain = onTrain, onStats = {}) },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
@@ -339,7 +340,7 @@ private enum class MapMetric(val label: String) { DOMINIO("Etapa"), ACERTO("Acer
 private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
     var metric by rememberSaveable { mutableStateOf(MapMetric.DOMINIO) }
     Row(Modifier.padding(vertical = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        MapMetric.entries.forEach { m -> FilterChip(selected = metric == m, onClick = { metric = m }, label = { Text(m.label) }) }
+        MapMetric.entries.forEach { m -> FilterChip(colors = brandChipColors(), selected = metric == m, onClick = { metric = m }, label = { Text(m.label) }) }
     }
     val maxAttempts = s.facts.values.maxOf { it.attempts }.coerceAtLeast(1)
     val times = s.facts.values.filter { it.avgTimeMs > 0 }.map { it.avgTimeMs }
@@ -424,7 +425,7 @@ private fun EvolutionTab(s: AllStats) = TabColumn {
     var range by rememberSaveable { mutableIntStateOf(30) }
     Row(Modifier.padding(vertical = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(7, 30, 90, 0).forEach { r ->
-            FilterChip(selected = range == r, onClick = { range = r }, label = { Text(if (r == 0) "Tudo" else "$r dias") })
+            FilterChip(colors = brandChipColors(), selected = range == r, onClick = { range = r }, label = { Text(if (r == 0) "Tudo" else "$r dias") })
         }
     }
     val today = LocalDate.now()

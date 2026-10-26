@@ -288,7 +288,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app), VoiceInput.Li
         val typed = st.typed + d
         _state.update { it.copy(typed = typed) }
         val expected = st.fact?.answer ?: return
-        if (config.autoConfirm && typed.length >= expected.toString().length) submitTyped()
+        if (NumberParser.typedReady(typed, expected)) submitTyped()
     }
 
     fun onBackspace() {

@@ -33,6 +33,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import com.alessandro.tabuada.ui.components.brandChipColors
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +68,7 @@ import com.alessandro.tabuada.domain.QuestionGenerator
 import com.alessandro.tabuada.domain.TrainingConfig
 import com.alessandro.tabuada.domain.pct
 import com.alessandro.tabuada.ui.components.SectionTitle
+import com.alessandro.tabuada.ui.components.ScreenTopBar
 import kotlin.math.roundToInt
 
 private val STEPS = listOf("Nível", "Tabuadas", "Resposta", "Começar")
@@ -74,10 +76,10 @@ private val STEPS = listOf("Nível", "Tabuadas", "Resposta", "Começar")
 /** Escolha do treino em passos: nível → tabuadas → como responder → resumo. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = viewModel()) {
+fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, fromGame: Boolean = false, vm: StatsViewModel = viewModel()) {
     val context = LocalContext.current
     var config by remember { mutableStateOf(vm.settings.config.let { if (it.mode == Mode.PERSONALIZADO) it.copy(mode = Mode.CRESCENTE) else it }) }
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    var step by rememberSaveable { mutableIntStateOf(if (fromGame) 1 else 0) }
     val stats by vm.stats.collectAsState()
     val sessions by vm.sessions.collectAsState()
     var voiceDenied by remember { mutableStateOf(false) }
@@ -106,11 +108,8 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Escolha seu treino") },
-                // O ícone do topo sempre leva à tela inicial; o "← Voltar" de baixo volta um passo.
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.Home, "Tela inicial") } },
-            )
+            // A seta do topo sempre leva ao Início; o "← Voltar" de baixo volta um passo.
+            ScreenTopBar("Treinar", onBack)
         },
         bottomBar = {
             val label = when (step) {
@@ -139,7 +138,7 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Stepper(step, skipTables = !config.mode.usesTables) { step = it }
+            Stepper(step, skipTables = !config.mode.usesTables, canGoAhead = !config.mode.usesTables || config.tables.isNotEmpty()) { step = it }
             HorizontalDivider()
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(scroll),
@@ -202,15 +201,16 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, vm: StatsViewModel = vi
     }
 }
 
+/** As etapas também são botões: dá para voltar ou pular para frente, se a escolha já permite. */
 @Composable
-private fun Stepper(step: Int, skipTables: Boolean, onStep: (Int) -> Unit) {
+private fun Stepper(step: Int, skipTables: Boolean, canGoAhead: Boolean, onStep: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp)) {
         STEPS.forEachIndexed { i, t ->
             val skipped = skipTables && i == 1
             val done = i < step && !skipped
             val current = i == step
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = i < step && !skipped) { onStep(i) }.padding(2.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = i != step && !skipped && (i < step || i <= 1 || canGoAhead)) { onStep(i) }.padding(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
@@ -332,9 +332,6 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
                     ToggleRow("Ler a pergunta em voz alta", "O cronômetro começa ao terminar a leitura", config.readAloud) {
                         onChange(config.copy(readAloud = it))
                     }
-                    ToggleRow("Confirmar sozinho", "Envia assim que digitar a quantidade de dígitos da resposta", config.autoConfirm) {
-                        onChange(config.copy(autoConfirm = it))
-                    }
                 }
                 if (config.mode != Mode.CONTRA_O_RELOGIO && config.mode != Mode.DIAGNOSTICO) {
                     ToggleRow(
@@ -418,7 +415,7 @@ private fun ModeCard(mode: Mode, selected: Boolean, info: String?, onClick: () -
 @Composable
 private fun <T> ChipChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
+        options.forEach { o -> FilterChip(colors = brandChipColors(), selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
     }
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import com.alessandro.tabuada.ui.components.brandChipColors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.alessandro.tabuada.ui.components.ScreenTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,17 +66,17 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Ajustes") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
-            )
+            ScreenTopBar("Ajustes", onBack)
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+            SectionTitle("Aparência")
+            val app = context.applicationContext as com.alessandro.tabuada.TabuadaApp
+            com.alessandro.tabuada.ui.components.ThemeChooser(app.theme.value) { app.setTheme(it) }
             SectionTitle("Meta diária de contas")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(30, 50, 100, 150, 200, 300).forEach { g ->
-                    FilterChip(selected = goal == g, onClick = { goal = g; settings.dailyGoal = g }, label = { Text("$g") })
+                    FilterChip(colors = brandChipColors(), selected = goal == g, onClick = { goal = g; settings.dailyGoal = g }, label = { Text("$g") })
                 }
             }
             SectionTitle("Lembrete diário")
@@ -86,6 +88,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(7, 12, 17, 19, 20, 21).forEach { h ->
                         FilterChip(
+                            colors = brandChipColors(),
                             selected = reminderHour == h,
                             onClick = { reminderHour = h; settings.reminderHour = h; Reminder.schedule(context) },
                             label = { Text("${h}h") },

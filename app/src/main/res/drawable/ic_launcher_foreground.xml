@@ -2,10 +2,12 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- cronômetro com raio: treino rápido -->
-    <path android:fillColor="#FFFFFF" android:pathData="M48,29 a2,2 0 0 1 2,-2 h8 a2,2 0 0 1 2,2 v2 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 z M51.5,32 h5 v4 h-5 z M70,38.5 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
-    <path android:fillColor="#FFFFFF" android:pathData="M30,58 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0" />
-    <path android:fillColor="#FFF1E0" android:pathData="M35,58 a19,19 0 1,0 38,0 a19,19 0 1,0 -38,0" />
-    <path android:fillColor="#FFB07A" android:pathData="M37,58 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 M67.8,58 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0" />
-    <path android:fillColor="#5B2BE0" android:pathData="M58,40 L44,61 L53,61 L49,76 L64,53 L55,53 Z" />
+    <group android:scaleX="0.15625" android:scaleY="0.15625" android:translateX="14" android:translateY="14">
+        <!-- C branco abraçando a carinha: olhos + e ×, boca é o − sorrindo, bochechas são os pontinhos do ÷ -->
+        <path android:pathData="M378.6,153.2 A160,160 0 1,0 378.6,358.8" android:strokeColor="#FFFFFF" android:strokeWidth="64" android:strokeLineCap="round" />
+        <path android:pathData="M208,186 v56 M180,214 h56" android:strokeColor="#5EE69A" android:strokeWidth="24" android:strokeLineCap="round" />
+        <path android:pathData="M274,193 l40,40 M314,193 l-40,40" android:strokeColor="#FFB703" android:strokeWidth="24" android:strokeLineCap="round" />
+        <path android:pathData="M200,282 Q252,338 304,282" android:strokeColor="#FF7A8A" android:strokeWidth="24" android:strokeLineCap="round" />
+        <path android:pathData="M164,270 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 M316,270 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0" android:fillColor="#FFB3D1" />
+    </group>
 </vector>

@@ -94,10 +94,20 @@ data class TrainingConfig(
     /** 0 = sem limite. */
     val timeLimitSeconds: Int = 0,
     val repeatMistakes: Boolean = true,
-    val autoConfirm: Boolean = false,
     val sprintSeconds: Int = 60,
     val customFacts: List<Fact> = emptyList(),
 ) {
     fun selectedFacts(): List<Fact> =
         tables.sorted().flatMap { a -> (minMultiplier..maxMultiplier).map { b -> Fact(a, b) } }
 }
+
+/** Os jogos que aparecem no Início. Cada um abre a escolha do treino com o modo já escolhido. */
+enum class Game(val icon: String, val title: String, val description: String, val mode: Mode) {
+    MISTURADO("🎲", "Misturado", "As tabuadas escolhidas, embaralhadas", Mode.TODAS_ALEATORIAS),
+    EM_ORDEM("🔢", "Em ordem", "Uma tabuada de cada vez", Mode.CRESCENTE),
+    PONTOS_FRACOS("🎯", "Pontos fracos", "O que você mais erra ou demora", Mode.MAIS_ERRADOS_ALEATORIO),
+    RELOGIO("⏱️", "Contra o relógio", "Quantas você acerta no tempo", Mode.CONTRA_O_RELOGIO);
+}
+
+/** Aparência do app: seguir o celular, sempre claro ou sempre escuro. */
+enum class ThemeMode(val label: String) { AUTO("Auto"), CLARO("Claro"), ESCURO("Escuro") }

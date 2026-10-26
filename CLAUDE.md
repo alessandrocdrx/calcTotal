@@ -13,7 +13,11 @@ diagnóstico, treino do dia com repetição espaçada (caixas de Leitner), truqu
 - Testes (unidade + telas): `./gradlew testDebugUnitTest`
   - Fora do CI, exporte `ROBOLECTRIC_REPO` apontando para um espelho do Maven Central.
   - Fotos das telas saem em `app/build/shots/` (celular, pequeno 320dp, fonte grande 1.3x, escuro).
-- APK: `./gradlew assembleDebug` (o CI publica o APK no Release a cada push no `main`).
+- APK: `./gradlew assembleDebug` (o CI publica o APK de teste no Release a cada push no `main`).
+- Lançar na Play Store: aumentar `versionCode`/`versionName` em `app/build.gradle.kts` e pôr `[release]`
+  na mensagem do commit na `main` (gera AAB e APK assinados; detalhes em `playstore/FICHA.md`).
+- Não pedir permissão de internet nem coletar dados: a política de privacidade e a ficha prometem isso
+  (`ManifestTest` confere).
 
 ## Regras do processo
 1. Toda mudança vem com teste. Bug real vira teste de regressão.

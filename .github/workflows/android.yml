@@ -21,20 +21,82 @@ jobs:
       - name: Testes e APK
         run: ./gradlew testDebugUnitTest assembleDebug
       - name: Renomear APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk tabuada.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk calctotal.apk
+          # nome antigo, para o link que já estava salvo continuar funcionando
+          cp calctotal.apk tabuada.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: tabuada-debug-apk
-          path: tabuada.apk
-      # Na main, publica o APK solto (sem zip) numa Release.
+          name: calctotal-debug-apk
+          path: calctotal.apk
+      # Na main, publica o APK de teste solto (sem zip) numa Release.
       # Link fixo para a mais recente:
-      # https://github.com/<dono>/<repo>/releases/latest/download/tabuada.apk
-      - name: Publicar Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      # https://github.com/<dono>/<repo>/releases/latest/download/calctotal.apk
+      - name: Publicar Release de teste
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[release]')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Tabuada (build ${{ github.run_number }})
+          name: calcTotal (build ${{ github.run_number }})
           body: APK de teste gerado automaticamente a partir da main (${{ github.sha }}).
-          files: tabuada.apk
+          files: |
+            calctotal.apk
+            tabuada.apk
           make_latest: true
+
+  # Lançamento na Play Store: commit na main com "[release]" na mensagem.
+  # Precisa dos Secrets CALCTOTAL_KEYSTORE_BASE64, CALCTOTAL_KEYSTORE_PASSWORD, CALCTOTAL_KEY_ALIAS e
+  # CALCTOTAL_KEY_PASSWORD. Se faltar algum, para com erro (nunca assina com a chave de teste).
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar chave de upload
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CALCTOTAL_KEYSTORE_BASE64 }}
+          P1: ${{ secrets.CALCTOTAL_KEYSTORE_PASSWORD }}
+          P2: ${{ secrets.CALCTOTAL_KEY_ALIAS }}
+          P3: ${{ secrets.CALCTOTAL_KEY_PASSWORD }}
+        run: |
+          for v in KEYSTORE_BASE64 P1 P2 P3; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Falta um Secret da chave de upload (CALCTOTAL_KEYSTORE_BASE64, _KEYSTORE_PASSWORD, _KEY_ALIAS ou _KEY_PASSWORD)."
+              exit 1
+            fi
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "CALCTOTAL_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Compilar APK e AAB assinados
+        env:
+          CALCTOTAL_KEYSTORE_PASSWORD: ${{ secrets.CALCTOTAL_KEYSTORE_PASSWORD }}
+          CALCTOTAL_KEY_ALIAS: ${{ secrets.CALCTOTAL_KEY_ALIAS }}
+          CALCTOTAL_KEY_PASSWORD: ${{ secrets.CALCTOTAL_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon assembleRelease bundleRelease
+          # confere que saiu assinado com a chave de upload, e não sem assinatura
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk calctotal.apk
+          cp app/build/outputs/bundle/release/app-release.aab calctotal.aab
+      - name: Versão do app
+        id: ver
+        run: echo "tag=v$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+      - name: Publicar na página de Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: calcTotal ${{ steps.ver.outputs.tag }}
+          body: |
+            `calctotal.aab` é o pacote para enviar ao Google Play Console.
+            `calctotal.apk` é a mesma versão para instalar e testar no celular antes de enviar.
+          make_latest: true
+          files: |
+            calctotal.apk
+            calctotal.aab
