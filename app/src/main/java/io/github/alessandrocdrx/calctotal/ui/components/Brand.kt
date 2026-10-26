@@ -123,8 +123,8 @@ fun ScreenTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composab
 
 /** Botão "☰ Menu" do topo: com a palavra escrita, para ninguém ficar em dúvida. */
 @Composable
-fun MenuButton(onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.padding(end = 8.dp).heightIn(min = 40.dp)) {
+fun MenuButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.padding(end = 8.dp).then(modifier).heightIn(min = 40.dp)) {
         Icon(Icons.Default.Menu, null, Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
         Text("Menu", fontWeight = FontWeight.Bold)
@@ -157,6 +157,7 @@ fun MenuSheet(
     onTheme: (ThemeMode) -> Unit,
     onSettings: () -> Unit,
     onHow: () -> Unit,
+    onTour: () -> Unit,
     onAbout: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -171,6 +172,7 @@ fun MenuSheet(
             Spacer(Modifier.height(2.dp))
             MenuRow("⚙️", "Ajustes", "Meta do dia, sons, voz e lembrete", onSettings)
             MenuRow("💡", "Como funciona", "Por que o treino do dia ajuda a decorar", onHow)
+            MenuRow("👀", "Tour rápido", "Passeio de 30 segundos pelos botões", onTour)
             MenuRow("ℹ️", "Sobre o calcTotal", "Versão, autor e créditos", onAbout)
         }
     }

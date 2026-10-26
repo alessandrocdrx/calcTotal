@@ -14,6 +14,7 @@ import io.github.alessandrocdrx.calctotal.domain.InputMethod
 import io.github.alessandrocdrx.calctotal.domain.Mode
 import io.github.alessandrocdrx.calctotal.domain.TrainingConfig
 import org.junit.Rule
+import io.github.alessandrocdrx.calctotal.ui.components.TourSpot
 import io.github.alessandrocdrx.calctotal.data.DB_NAME
 import io.github.alessandrocdrx.calctotal.data.PREFS_NAME
 import org.junit.Assert.assertEquals
@@ -40,13 +41,15 @@ open class ScreensTest {
     open val fontScale = 1f
 
     /** Começa do zero (banco e preferências apagados), prepara os dados e só então abre o app. */
-    private fun launch(seed: Boolean = false, config: TrainingConfig? = null) {
+    private fun launch(seed: Boolean = false, config: TrainingConfig? = null, welcome: Boolean = false) {
         resetViewModelFactory()
         if (fontScale != 1f) RuntimeEnvironment.setFontScale(fontScale)
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.deleteDatabase(DB_NAME)
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
         config?.let { app.settings.config = it }
+        // as boas-vindas da primeira vez só aparecem no teste delas
+        app.settings.welcomeSeen = !welcome
         if (seed) seedHistory()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         rule.advance(300)
@@ -203,6 +206,37 @@ open class ScreensTest {
         rule.waitText("alessandrocdrx", substring = true)
         capture("23_sobre")
         app.setTheme(ThemeMode.AUTO)
+    }
+
+    @Test fun boas_vindas_e_tour() {
+        launch(welcome = true)
+        rule.waitText("Como você quer começar?")
+        capture("25_boas_vindas")
+        rule.click("👀 Fazer um tour rápido (30 segundos)")
+        TourSpot.entries.forEachIndexed { i, spot ->
+            rule.waitText(spot.text)
+            rule.advance(400)
+            capture("26_tour_${i + 1}")
+            rule.click(if (i == TourSpot.entries.lastIndex) "Começar! 🚀" else "Próximo →")
+        }
+        rule.advance(300)
+        assertTrue(rule.onAllNodesWithText("Próximo →").fetchSemanticsNodes().isEmpty())
+        assertTrue(app.settings.welcomeSeen)
+        // o tour também abre pelo Menu, e "Pular" fecha
+        rule.click("Menu")
+        rule.waitText("Tour rápido")
+        rule.click("Tour rápido")
+        rule.waitText(TourSpot.PROGRESSO.text)
+        rule.click("Pular")
+        rule.advance(300)
+        assertTrue(rule.onAllNodesWithText(TourSpot.PROGRESSO.text).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun boas_vindas_nao_aparecem_para_quem_ja_treinou() {
+        launch(seed = true, welcome = true)
+        rule.waitTextMatching(Regex("""Nível \d+ · [1-9]\d* XP"""))
+        rule.advance(500)
+        assertTrue(rule.onAllNodesWithText("Como você quer começar?").fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun jogo_do_inicio_ja_vem_escolhido() {
