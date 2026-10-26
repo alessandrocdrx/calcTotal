@@ -1,6 +1,6 @@
 # calcTotal
 
-(antigo Tabuada) Na Play Store: `io.github.alessandrocdrx.calctotal`. Ficha da loja em
+Na Play Store: `io.github.alessandrocdrx.calctotal`. Ficha da loja em
 [`playstore/FICHA.md`](playstore/FICHA.md) e política em [`PRIVACIDADE.md`](PRIVACIDADE.md).
 
 

@@ -64,5 +64,5 @@ Qualquer mudança será publicada neste arquivo, com a data de atualização aci
 
 ## Contato
 
-Dúvidas ou pedidos: abra uma issue em https://github.com/alessandrocdrx/tabuada/issues
+Dúvidas ou pedidos: abra uma issue em https://github.com/alessandrocdrx/calcTotal/issues
 (ou use o e-mail de contato da página do app no Google Play).

@@ -23,8 +23,6 @@ jobs:
       - name: Renomear APK
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk calctotal.apk
-          # nome antigo, para o link que já estava salvo continuar funcionando
-          cp calctotal.apk tabuada.apk
       - uses: actions/upload-artifact@v4
         with:
           name: calctotal-debug-apk
@@ -39,9 +37,7 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: calcTotal (build ${{ github.run_number }})
           body: APK de teste gerado automaticamente a partir da main (${{ github.sha }}).
-          files: |
-            calctotal.apk
-            tabuada.apk
+          files: calctotal.apk
           make_latest: true
 
   # Lançamento na Play Store: commit na main com "[release]" na mensagem.
