@@ -19,7 +19,7 @@
     </queries>
 
     <application
-        android:name=".TabuadaApp"
+        android:name=".CalcTotalApp"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -27,7 +27,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Tabuada">
+        android:theme="@style/Theme.CalcTotal">
         <activity
             android:name=".MainActivity"
             android:exported="true"

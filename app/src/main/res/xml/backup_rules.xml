@@ -3,5 +3,5 @@
      ajustes. Ao trocar de celular ou reinstalar com a mesma conta Google, o progresso volta sozinho. -->
 <full-backup-content>
     <include domain="database" path="." />
-    <include domain="sharedpref" path="tabuada.xml" />
+    <include domain="sharedpref" path="calctotal.xml" />
 </full-backup-content>
