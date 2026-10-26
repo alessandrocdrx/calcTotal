@@ -1,4 +1,8 @@
-# Tabuada
+# calcTotal
+
+(antigo Tabuada) Na Play Store: `io.github.alessandrocdrx.calctotal`. Ficha da loja em
+[`playstore/FICHA.md`](playstore/FICHA.md) e política em [`PRIVACIDADE.md`](PRIVACIDADE.md).
+
 
 App Android nativo (Kotlin + Jetpack Compose + Room) para treinar a tabuada do 1 ao 10,
 respondendo **digitando ou falando**, com estatísticas detalhadas de acerto e tempo.
