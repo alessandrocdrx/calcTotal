@@ -200,7 +200,7 @@ open class ScreensTest {
         rule.click("Menu")
         rule.waitText("Sobre o calcTotal")
         rule.click("Sobre o calcTotal")
-        rule.waitText("Em breve: soma, subtração e divisão", substring = true)
+        rule.waitText("alessandrocdrx", substring = true)
         capture("23_sobre")
         app.setTheme(ThemeMode.AUTO)
     }
