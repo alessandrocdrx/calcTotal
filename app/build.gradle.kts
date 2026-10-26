@@ -6,12 +6,12 @@ plugins {
 }
 
 android {
-    namespace = "com.alessandro.tabuada"
+    namespace = "io.github.alessandrocdrx.calctotal"
     compileSdk = 35
 
     defaultConfig {
         // Identificador na Play Store: nunca muda depois da primeira publicação. Segue o padrão do
-        // geoTotal (endereço do GitHub do autor). O pacote do código continua com.alessandro.tabuada.
+        // geoTotal (endereço do GitHub do autor).
         applicationId = "io.github.alessandrocdrx.calctotal"
         minSdk = 26
         targetSdk = 35
