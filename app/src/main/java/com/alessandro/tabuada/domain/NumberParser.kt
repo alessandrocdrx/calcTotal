@@ -112,14 +112,12 @@ object NumberParser {
     }
 
     /**
-     * No teclado a resposta vai sozinha, sem "OK": quando chega na quantidade de dígitos da resposta
-     * ou quando o que foi digitado já não tem como virar a resposta (erro na hora, como na voz).
+     * No teclado a resposta vai sozinha, sem "OK", quando chega na quantidade de dígitos da resposta.
+     * Mesmo com o primeiro dígito já errado, espera completar: a pessoa termina o raciocínio e a
+     * estatística guarda o número que ela pensou.
      */
-    fun typedReady(typed: String, expected: Int): Boolean {
-        if (typed.isEmpty()) return false
-        val e = expected.toString()
-        return typed.length >= e.length || !e.startsWith(typed)
-    }
+    fun typedReady(typed: String, expected: Int): Boolean =
+        typed.isNotEmpty() && typed.length >= expected.toString().length
 
     fun parse(text: String): Result {
         val norm = normalize(text)

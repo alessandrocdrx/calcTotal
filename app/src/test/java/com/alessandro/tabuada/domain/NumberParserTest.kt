@@ -66,7 +66,8 @@ class NumberParserTest {
         assertEquals(false, NumberParser.typedReady("5", 56)) // ainda pode ser 56
         assertEquals(true, NumberParser.typedReady("56", 56))
         assertEquals(true, NumberParser.typedReady("57", 56))
-        assertEquals(true, NumberParser.typedReady("4", 56)) // não tem como virar 56: erro na hora
+        assertEquals(false, NumberParser.typedReady("4", 56)) // já errado, mas espera o segundo dígito
+        assertEquals(true, NumberParser.typedReady("42", 56))
         assertEquals(true, NumberParser.typedReady("9", 9))
         assertEquals(false, NumberParser.typedReady("10", 100))
         assertEquals(true, NumberParser.typedReady("100", 100))
