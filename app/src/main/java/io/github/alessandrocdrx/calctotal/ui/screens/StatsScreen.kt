@@ -13,6 +13,8 @@ import io.github.alessandrocdrx.calctotal.ui.components.icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -91,7 +94,7 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -> Unit, vm: StatsViewModel = viewModel()) {
+fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -> Unit, onTrainFact: () -> Unit = {}, vm: StatsViewModel = viewModel()) {
     val stats by vm.stats.collectAsState()
     val sessions by vm.sessions.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -115,8 +118,10 @@ fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -
                 return@Column
             }
             if (s.overview.attempts == 0 && tab in 1..4) {
-                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Nenhuma resposta ainda. Faça um treino e volte aqui!", textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = onTrain) { Text("Começar a treinar") }
                 }
                 return@Column
             }
@@ -126,11 +131,14 @@ fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -
                 2 -> MapTab(s) { detail = it }
                 3 -> TablesTab(s)
                 4 -> EvolutionTab(s)
-                5 -> HistoryTab(sessions, onOpenSession)
+                5 -> HistoryTab(sessions, onOpenSession, onTrain)
             }
         }
     }
-    detail?.let { f -> stats?.facts?.get(f)?.let { FactDialog(it, stats!!) { detail = null } } }
+    detail?.let { f -> stats?.facts?.get(f)?.let { FactDialog(it, stats!!, onTrain = {
+        vm.settings.config = vm.settings.config.copy(mode = Mode.PERSONALIZADO, customFacts = listOf(it.fact))
+        detail = null; onTrainFact()
+    }) { detail = null } } }
 }
 
 @Composable
@@ -374,7 +382,8 @@ private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
                 }
                 Box(
                     Modifier.weight(1f).aspectRatio(1f).padding(1.dp).clip(RoundedCornerShape(4.dp))
-                        .background(color).clickable { onFact(f.fact) }.testTag("celula_mapa"),
+                        .background(color).clickable(onClickLabel = "Ver detalhes") { onFact(f.fact) }
+                        .semantics { contentDescription = "${f.fact.label} = ${f.fact.answer}" }.testTag("celula_mapa"),
                     contentAlignment = Alignment.Center,
                 ) { Text(text, fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold) }
             }
@@ -449,11 +458,15 @@ private fun EvolutionTab(s: AllStats) = TabColumn {
 }
 
 @Composable
-private fun HistoryTab(sessions: List<SessionEntity>, onOpen: (Long) -> Unit) {
+private fun HistoryTab(sessions: List<SessionEntity>, onOpen: (Long) -> Unit, onTrain: () -> Unit) {
     val fmt = DateTimeFormatter.ofPattern("dd/MM HH:mm").withZone(ZoneId.systemDefault())
     val list = sessions.filter { it.answered > 0 }
     if (list.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Nenhuma sessão ainda") }
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Nenhuma sessão ainda")
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onTrain) { Text("Começar a treinar") }
+        }
         return
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -480,11 +493,12 @@ private fun HistoryTab(sessions: List<SessionEntity>, onOpen: (Long) -> Unit) {
 }
 
 @Composable
-private fun FactDialog(f: FactStats, s: AllStats, onDismiss: () -> Unit) {
+private fun FactDialog(f: FactStats, s: AllStats, onTrain: () -> Unit, onDismiss: () -> Unit) {
     val fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+        confirmButton = { TextButton(onClick = onTrain) { Text("Treinar esta conta") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
         title = { Text("${f.fact.label} = ${f.fact.answer}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -81,6 +81,7 @@ fun ResultScreen(
     onBack: () -> Unit,
     onTrainAgain: () -> Unit,
     onStats: () -> Unit,
+    onHome: () -> Unit,
     vm: StatsViewModel = viewModel(),
 ) {
     var data by remember { mutableStateOf<ResultData?>(null) }
@@ -211,6 +212,7 @@ fun ResultScreen(
                 }, modifier = Modifier.fillMaxWidth()) { Text("Repetir este treino") }
             }
             OutlinedButton(onClick = onStats, modifier = Modifier.fillMaxWidth()) { Text("Ver estatísticas gerais") }
+            OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("Início") }
             Spacer(Modifier.height(24.dp))
         }
     }

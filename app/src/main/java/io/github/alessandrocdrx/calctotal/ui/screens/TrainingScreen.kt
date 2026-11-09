@@ -2,6 +2,7 @@ package io.github.alessandrocdrx.calctotal.ui.screens
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -298,7 +299,8 @@ private fun VoicePanel(voice: VoiceUi, onTap: () -> Unit) {
                 .scale(if (voice.listening) scale else 1f)
                 .clip(CircleShape)
                 .background(if (voice.listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onTap),
+                .semantics { contentDescription = "Microfone" }
+                .clickable(role = Role.Button, onClick = onTap),
             contentAlignment = Alignment.Center,
         ) { Text("🎤", fontSize = 28.sp) }
         Text(
@@ -337,7 +339,8 @@ private fun Keypad(enabled: Boolean, onDigit: (Int) -> Unit, onBackspace: () -> 
                                     else -> MaterialTheme.colorScheme.surfaceVariant
                                 }.copy(alpha = if (enabled) 1f else 0.5f)
                             )
-                            .clickable(enabled = enabled) {
+                            .semantics { contentDescription = when (k) { "⌫" -> "Apagar"; "OK" -> "Responder"; else -> k } }
+                            .clickable(enabled = enabled, role = Role.Button) {
                                 when (k) {
                                     "⌫" -> onBackspace()
                                     "OK" -> onOk()

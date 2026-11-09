@@ -70,9 +70,6 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            SectionTitle("Aparência")
-            val app = context.applicationContext as io.github.alessandrocdrx.calctotal.CalcTotalApp
-            io.github.alessandrocdrx.calctotal.ui.components.ThemeChooser(app.theme.value) { app.setTheme(it) }
             SectionTitle("Meta diária de contas")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(30, 50, 100, 150, 200, 300).forEach { g ->

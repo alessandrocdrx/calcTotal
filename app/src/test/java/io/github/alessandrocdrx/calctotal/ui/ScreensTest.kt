@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.alessandrocdrx.calctotal.MainActivity
@@ -107,7 +108,7 @@ open class ScreensTest {
         // pular direto para a última etapa, e depois voltar para a primeira, tocando nas etapas
         rule.click("Começar")
         rule.waitText("Tudo pronto")
-        rule.click("Nível")
+        rule.click("Tipo")
         rule.waitText("Qual treino?")
         // sem nenhuma tabuada escolhida, não dá para pular adiante
         rule.click("Em ordem: 1 → 10")
@@ -170,6 +171,31 @@ open class ScreensTest {
             "Evolução" to "17_stats_evolucao", "Histórico" to "18_stats_historico").forEach { (tab, name) ->
             rule.click(tab)
             capture(name)
+        }
+    }
+
+    @Test fun progresso_vazio_tem_saida_para_treinar() {
+        launch()
+        rule.waitText("Progresso")
+        rule.click("Progresso")
+        rule.click("Resumo")
+        rule.waitText("Nenhuma resposta ainda")
+        rule.click("Começar a treinar")
+        rule.waitText("Qual treino?")
+    }
+
+    @Test fun detalhe_da_conta_treina_so_ela() {
+        launch(seed = true)
+        rule.waitText("Progresso")
+        rule.click("Progresso")
+        rule.waitTextMatching(Regex("""· [1-9]\d* XP · faltam"""))
+        rule.click("Mapa 10×10")
+        rule.advance(500)
+        rule.onAllNodesWithTag("celula_mapa")[0].performClick()
+        rule.waitText("Treinar esta conta")
+        rule.click("Treinar esta conta")
+        rule.waitFor("config só com a conta") {
+            app.settings.config.mode == Mode.PERSONALIZADO && app.settings.config.customFacts.size == 1
         }
     }
 

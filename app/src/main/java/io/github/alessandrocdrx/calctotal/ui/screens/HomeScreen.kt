@@ -165,7 +165,7 @@ fun HomeScreen(
 
             // A ação principal da tela: diagnóstico, treino do dia ou treino extra
             val (tag, title, sub) = when {
-                !diagnosed -> Triple("Comece aqui", "Diagnóstico", "As 55 contas uma vez cada (~4 min) para ver o que você já sabe")
+                !diagnosed -> Triple("Comece aqui", "Diagnóstico", "As 55 contas diferentes, uma vez cada (~4 min). 6×7 e 7×6 contam como 2 das 100")
                 plan != null && plan.items.isNotEmpty() -> Triple(
                     "Recomendado hoje", "Treino do dia",
                     listOfNotNull(

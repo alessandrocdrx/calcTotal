@@ -71,7 +71,7 @@ import io.github.alessandrocdrx.calctotal.ui.components.SectionTitle
 import io.github.alessandrocdrx.calctotal.ui.components.ScreenTopBar
 import kotlin.math.roundToInt
 
-private val STEPS = listOf("Nível", "Tabuadas", "Resposta", "Começar")
+private val STEPS = listOf("Tipo", "Tabuadas", "Resposta", "Começar")
 
 /** Escolha do treino em passos: nível → tabuadas → como responder → resumo. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,7 +152,7 @@ fun SetupScreen(onBack: () -> Unit, onStart: () -> Unit, fromGame: Boolean = fal
                         listOf(Mode.TREINO_DO_DIA, Mode.DIAGNOSTICO).forEach { m ->
                             ModeCard(m, config.mode == m, null) { pickMode(m) }
                         }
-                        SectionTitle("Níveis")
+                        SectionTitle("Desafios")
                         Mode.selectable.filter { it.isLevel }.forEach { m ->
                             val played = sessions.filter { it.mode == m.name && it.answered > 0 }
                             ModeCard(
@@ -316,7 +316,7 @@ private fun SummaryStep(config: TrainingConfig, onEdit: (Int) -> Unit, onChange:
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
             run {
-                // Liga/desliga a mistura sem voltar ao passo "Nível" (os dois modos só diferem nisso).
+                // Liga/desliga a mistura sem voltar ao passo "Tipo" (os dois modos só diferem nisso).
                 if (config.mode == Mode.CADA_TABUADA_ALEATORIA || config.mode == Mode.TODAS_ALEATORIAS) {
                     val mixed = config.mode == Mode.TODAS_ALEATORIAS
                     ToggleRow(
@@ -400,7 +400,7 @@ private fun ModeCard(mode: Mode, selected: Boolean, info: String?, onClick: () -
             ) { Text(mode.icon, fontSize = 24.sp) }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 mode.level?.let {
-                    Text("NÍVEL $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("DESAFIO $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
                 Text(mode.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(mode.description, style = MaterialTheme.typography.bodySmall)
