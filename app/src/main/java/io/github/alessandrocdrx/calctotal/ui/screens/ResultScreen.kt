@@ -198,10 +198,9 @@ fun ResultScreen(
 
             val voice = d.answers.filter { it.inputMethod == InputMethod.VOZ.name }
             if (voice.isNotEmpty()) {
-                SectionTitle("Voz")
+                SectionTitle("Respondendo por voz")
                 val reaction = voice.mapNotNull { it.speechStartMs }.averageOrZero()
-                Text("Tempo médio até começar a falar: ${secs(reaction)}")
-                Text("Reaberturas do microfone: ${voice.sumOf { it.voiceAttempts }}")
+                Text("Você começou a falar, em média, ${secs(reaction)} depois de ver a conta.")
             }
 
             Spacer(Modifier.height(16.dp))

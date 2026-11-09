@@ -55,6 +55,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
     var errorSound by remember { mutableStateOf(settings.errorSound) }
     var vibration by remember { mutableStateOf(settings.vibration) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var voiceHelp by remember { mutableStateOf(false) }
     var reminderOn by remember { mutableStateOf(settings.reminderOn && Reminder.hasPermission(context)) }
     var reminderHour by remember { mutableIntStateOf(settings.reminderHour) }
     val requestNotif = rememberNotificationRequest { ok ->
@@ -101,9 +102,8 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
 
             SectionTitle("Seus dados")
             Text(
-                "Cada resposta é gravada com: conta, resposta dada, acerto, tempo em ms, tempo até começar a falar (voz), " +
-                    "o que o microfone ouviu, quantas vezes apagou um dígito, modo, posição na sessão, data e hora. " +
-                    "Tudo fica só no seu celular.",
+                "Cada resposta fica guardada (a conta, se acertou, o tempo e a data) só neste celular. " +
+                    "Nada vai para a internet. O arquivo CSV serve para abrir em uma planilha.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Spacer(Modifier.height(8.dp))
@@ -124,8 +124,12 @@ fun SettingsScreen(onBack: () -> Unit, vm: StatsViewModel = viewModel()) {
                 Text("Apagar todo o histórico", color = MaterialTheme.colorScheme.error)
             }
 
-            SectionTitle("Sobre a resposta por voz")
-            Text(
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(onClick = { voiceHelp = !voiceHelp }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (voiceHelp) "Dicas da resposta por voz ▴" else "Dicas da resposta por voz ▾")
+            }
+            if (voiceHelp) Text(
+                "\n" +
                 "• O microfone abre sozinho a cada pergunta; o cronômetro começa quando a conta aparece " +
                     "(ou quando termina a leitura, se a leitura em voz alta estiver ligada).\n" +
                     "• Se você falar o número certo, a resposta é aceita assim que reconhecida, sem esperar o silêncio.\n" +

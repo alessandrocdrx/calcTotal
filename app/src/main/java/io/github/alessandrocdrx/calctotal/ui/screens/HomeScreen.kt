@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -190,6 +191,13 @@ fun HomeScreen(
                 }
                 Box(Modifier.padding(start = 12.dp).size(52.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.PlayArrow, "Começar", tint = Color(0xFF5B2BE0), modifier = Modifier.size(30.dp))
+                }
+            }
+
+            // O diagnóstico é recomendado, não obrigatório: quem prefere já começa aprendendo.
+            if (!diagnosed) {
+                TextButton(onClick = { quick(Mode.TREINO_DO_DIA) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Prefiro começar aprendendo aos poucos ›", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
             }
 

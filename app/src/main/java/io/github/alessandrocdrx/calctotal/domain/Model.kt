@@ -107,6 +107,20 @@ enum class Game(val icon: String, val title: String, val description: String, va
     EM_ORDEM("🔢", "Em ordem", "Uma tabuada de cada vez", Mode.CRESCENTE),
     PONTOS_FRACOS("🎯", "Pontos fracos", "O que você mais erra ou demora", Mode.MAIS_ERRADOS_ALEATORIO),
     RELOGIO("⏱️", "Contra o relógio", "Quantas você acerta no tempo", Mode.CONTRA_O_RELOGIO);
+
+    companion object {
+        /**
+         * O jogo a que um modo pertence. Modos que só mudam um detalhe (a direção, misturar ou não,
+         * quais pontos fracos) são variações do mesmo jogo, escolhidas em "Mais opções".
+         */
+        fun of(mode: Mode): Game? = when (mode) {
+            Mode.CRESCENTE, Mode.DECRESCENTE -> EM_ORDEM
+            Mode.TODAS_ALEATORIAS, Mode.CADA_TABUADA_ALEATORIA -> MISTURADO
+            Mode.MAIS_ERRADOS_ALEATORIO, Mode.MAIS_LENTOS, Mode.SO_ERROS_EM_ORDEM, Mode.TREINO_INTELIGENTE -> PONTOS_FRACOS
+            Mode.CONTRA_O_RELOGIO -> RELOGIO
+            Mode.TREINO_DO_DIA, Mode.DIAGNOSTICO, Mode.PERSONALIZADO -> null
+        }
+    }
 }
 
 /** Aparência do app: seguir o celular, sempre claro ou sempre escuro. */
