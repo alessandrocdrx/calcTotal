@@ -50,6 +50,15 @@ data class Memory(
     fun isDue(today: LocalDate) = box > 0 && due != null && !due.isAfter(today)
 }
 
+/** O que o replay do histórico registra além do estado final (para as estatísticas). */
+class ReplayLog {
+    /** Contas dominadas ao fim de cada dia treinado. */
+    val masteredByDay = sortedMapOf<LocalDate, Int>()
+    /** Revisões no dia certo (ou depois) de contas já aprendidas, e quantas foram lembradas. */
+    var reviews = 0
+    var reviewsCorrect = 0
+}
+
 enum class PlanKind { NOVA, REVISAO, REFORCO, CONTRASTE }
 
 data class PlanItem(val fact: Fact, val kind: PlanKind, val intro: Boolean = false)
@@ -92,12 +101,24 @@ object Learning {
      * Reconstrói o estado de memória de cada conta a partir de todo o histórico.
      * Assim não há dado extra a salvar, e qualquer ajuste nas regras vale para o passado.
      */
-    fun replay(answersAll: List<AnswerEntity>, zone: ZoneId = ZoneId.systemDefault()): Map<Fact, Memory> {
+    fun replay(answersAll: List<AnswerEntity>, zone: ZoneId = ZoneId.systemDefault(), log: ReplayLog? = null): Map<Fact, Memory> {
         val mem = Fact.ALL.associateWith { Memory(it) }.toMutableMap()
         val answers = answersAll.filter { !it.recognitionIssue }.sortedBy { it.timestamp }
+        var lastDay: LocalDate? = null
         for (a in answers) {
             val fact = Fact(a.a, a.b)
             val day = Instant.ofEpochMilli(a.timestamp).atZone(zone).toLocalDate()
+            if (log != null) {
+                // fecha o dia anterior: quantas contas estavam dominadas ao fim dele
+                if (lastDay != null && day != lastDay) log.masteredByDay[lastDay] = mem.values.count { it.stage == Stage.DOMINADA }
+                lastDay = day
+                // revisão de verdade: conta já aprendida, vencida, vista pela última vez em outro dia
+                val before = mem.getValue(fact)
+                if (before.box >= 2 && before.due != null && !day.isBefore(before.due) && before.lastSeen != day) {
+                    log.reviews++
+                    if (a.correct) log.reviewsCorrect++
+                }
+            }
             val stepped = step(mem.getValue(fact), a.correct, a.timeMs, day, a.mode)
             val updated = stepped.copy(confusedWith = if (a.correct) null else a.given?.let { neighbor(fact, it) } ?: stepped.confusedWith)
             mem[fact] = updated
@@ -107,6 +128,7 @@ object Learning {
                 if (mem.getValue(p).box == 0) mem[p] = updated.copy(fact = p)
             }
         }
+        if (log != null && lastDay != null) log.masteredByDay[lastDay] = mem.values.count { it.stage == Stage.DOMINADA }
         return mem
     }
 
