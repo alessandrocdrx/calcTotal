@@ -75,6 +75,8 @@ import io.github.alessandrocdrx.calctotal.domain.GroupStats
 import io.github.alessandrocdrx.calctotal.domain.InputMethod
 import io.github.alessandrocdrx.calctotal.domain.Mastery
 import io.github.alessandrocdrx.calctotal.domain.Mode
+import io.github.alessandrocdrx.calctotal.domain.StatsCalculator
+import androidx.compose.material3.OutlinedButton
 import io.github.alessandrocdrx.calctotal.domain.pct
 import io.github.alessandrocdrx.calctotal.domain.secs
 import io.github.alessandrocdrx.calctotal.ui.components.BarRow
@@ -99,7 +101,7 @@ fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -
     val sessions by vm.sessions.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Fact?>(null) }
-    val tabs = listOf("Jornada", "Resumo", "Mapa 10×10", "Tabuadas", "Evolução", "Histórico")
+    val tabs = listOf("Jornada", "Resumo", "Mapa 10×10", "Evolução", "Histórico")
 
     Scaffold(
         topBar = {
@@ -117,7 +119,7 @@ fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Calculando…") }
                 return@Column
             }
-            if (s.overview.attempts == 0 && tab in 1..4) {
+            if (s.overview.attempts == 0 && tab in 1..3) {
                 Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Nenhuma resposta ainda. Faça um treino e volte aqui!", textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
@@ -129,9 +131,8 @@ fun StatsScreen(onHome: () -> Unit, onTrain: () -> Unit, onOpenSession: (Long) -
                 0 -> JourneyTab(s)
                 1 -> SummaryTab(s) { detail = it }
                 2 -> MapTab(s) { detail = it }
-                3 -> TablesTab(s)
-                4 -> EvolutionTab(s)
-                5 -> HistoryTab(sessions, onOpenSession, onTrain)
+                3 -> EvolutionTab(s)
+                4 -> HistoryTab(sessions, onOpenSession, onTrain)
             }
         }
     }
@@ -152,11 +153,13 @@ private fun TabColumn(content: @Composable () -> Unit) {
 @Composable
 private fun SummaryTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
     val o = s.overview
+    var more by rememberSaveable { mutableStateOf(false) }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StatTile("Respostas", "${o.attempts}", Modifier.weight(1f), "${o.sessions} sessões")
         StatTile("Acerto", pct(o.accuracy), Modifier.weight(1f), "${o.attempts - o.correct} erros")
-        StatTile("Tempo médio", secs(o.avgTimeMs), Modifier.weight(1f), "mediana ${secs(o.medianTimeMs)}")
+        // mediana: uma resposta muito demorada (distração) não estraga o número
+        StatTile("Tempo por conta", secs(o.medianTimeMs), Modifier.weight(1f), "média ${secs(o.avgTimeMs)}")
     }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,17 +171,22 @@ private fun SummaryTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
     SectionTitle("Esta semana × semana passada")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val lw = s.lastWeek; val pw = s.prevWeek
-        StatTile("Contas", "${lw.attempts}", Modifier.weight(1f), "antes ${pw.attempts}")
+        val both = lw.attempts > 0 && pw.attempts > 0
+        StatTile("Contas", "${lw.attempts}", Modifier.weight(1f), (if (lw.attempts > pw.attempts) "▲ " else if (lw.attempts < pw.attempts) "▼ " else "") + "antes ${pw.attempts}")
         StatTile("Acerto", if (lw.attempts == 0) "–" else pct(lw.accuracy), Modifier.weight(1f),
-            if (pw.attempts == 0) "antes –" else "antes ${pct(pw.accuracy)}")
-        StatTile("Tempo", secs(lw.avgTimeMs), Modifier.weight(1f), "antes ${secs(pw.avgTimeMs)}")
+            if (pw.attempts == 0) "antes –" else (if (both) trend(lw.accuracy, pw.accuracy, true) else "") + "antes ${pct(pw.accuracy)}")
+        StatTile("Tempo", secs(lw.medianTimeMs), Modifier.weight(1f),
+            (if (both && lw.medianTimeMs > 0 && pw.medianTimeMs > 0) trend(lw.medianTimeMs.toDouble(), pw.medianTimeMs.toDouble(), false) else "") + "antes ${secs(pw.medianTimeMs)}")
     }
 
-    SectionTitle("Recordes")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile("Mais rápida", s.fastest?.let { secs(it.timeMs) } ?: "–", Modifier.weight(1f), s.fastest?.let { "${it.a} × ${it.b}" })
-        StatTile("Melhor sessão", if (s.bestSessionAccuracy == 0.0) "–" else pct(s.bestSessionAccuracy), Modifier.weight(1f), "10+ contas")
-        StatTile("Acertos seguidos", "${o.bestAnswerStreak}", Modifier.weight(1f), "maior sessão ${s.longestSession}")
+    if (s.retention.attempts > 0) {
+        SectionTitle("Memória")
+        BarRow("Lembrou", s.retention.accuracy.toFloat(), "${pct(s.retention.accuracy)} • ${s.retention.correct} de ${s.retention.attempts}", scoreColor(s.retention.accuracy), labelWidth = 72)
+        Text(
+            "Contas que voltaram para revisão dias depois e foram lembradas. É o número que mostra se está ficando na memória." +
+                if (s.retention.attempts < StatsCalculator.MIN_SAMPLE) " Ainda são poucas revisões: o número vai ficar mais confiável." else "",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 
     SectionTitle("O que os dados dizem")
@@ -193,8 +201,21 @@ private fun SummaryTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
     if (s.confusions.isNotEmpty()) {
         SectionTitle("Erros mais comuns")
         s.confusions.forEach {
-            Text("${it.fact.label} = ${it.fact.answer}, respondeu ${it.given} — ${it.count}×", Modifier.clickable { onFact(it.fact) })
+            Text("${it.fact.label} = ${it.fact.answer}, respondeu ${it.given} — ${it.count}×", Modifier.fillMaxWidth().clickable { onFact(it.fact) }.padding(vertical = 6.dp))
         }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    OutlinedButton(onClick = { more = !more }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (more) "Menos detalhes ▴" else "Mais detalhes ▾")
+    }
+    if (!more) return@TabColumn
+
+    SectionTitle("Recordes")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatTile("Mais rápida", s.fastest?.let { secs(it.timeMs) } ?: "–", Modifier.weight(1f), s.fastest?.let { "${it.a} × ${it.b}" })
+        StatTile("Melhor sessão", if (s.bestSessionAccuracy == 0.0) "–" else pct(s.bestSessionAccuracy), Modifier.weight(1f), "10+ contas")
+        StatTile("Acertos seguidos", "${o.bestAnswerStreak}", Modifier.weight(1f), "maior sessão ${s.longestSession}")
     }
 
     if (s.byInput.size > 1 || s.byInput.containsKey(InputMethod.VOZ.name)) {
@@ -205,26 +226,24 @@ private fun SummaryTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
     }
 
     if (s.byPosition.size > 1) {
-        SectionTitle("Cansaço (acerto pela posição na sessão)")
+        SectionTitle("Cansaço (acerto ao longo da sessão)")
         s.byPosition.forEach { g ->
             val label = if (g.key >= 30) "31+" else "${g.key + 1}-${g.key + 10}"
-            BarRow(label, g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)}", scoreColor(g.accuracy))
+            GroupLine(label, g)
         }
     }
 
     val modes = Mode.entries.mapNotNull { m -> s.byMode[m.name]?.takeIf { it.attempts > 0 }?.let { m to it } }
     if (modes.isNotEmpty()) {
-        SectionTitle("Por modo de treino")
-        modes.forEach { (m, g) -> BarRow(m.icon, g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)} • ${g.attempts}", scoreColor(g.accuracy)) }
+        SectionTitle("Por tipo de treino")
+        modes.forEach { (m, g) -> GroupLine(m.icon, g) }
         Text(modes.joinToString("  ") { (m, _) -> "${m.icon} ${m.title}" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     if (s.byWeekday.any { it.attempts > 0 }) {
         SectionTitle("Dia da semana")
         val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
-        s.byWeekday.filter { it.attempts > 0 }.forEach { g ->
-            BarRow(names[g.key - 1], g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)} • ${g.attempts}", scoreColor(g.accuracy))
-        }
+        s.byWeekday.filter { it.attempts > 0 }.forEach { g -> GroupLine(names[g.key - 1], g) }
     }
 
     val hours = s.byHour.filter { it.attempts > 0 }
@@ -235,15 +254,28 @@ private fun SummaryTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
             (0..23).map { if (it % 3 == 0) "$it" else "" },
             MaterialTheme.colorScheme.primary,
         )
-        hours.filter { it.attempts >= 5 }.maxByOrNull { it.accuracy }?.let {
+        hours.filter { it.reliable }.maxByOrNull { it.accuracy }?.let {
             Text("Melhor acerto às ${it.key}h (${pct(it.accuracy)})", style = MaterialTheme.typography.bodySmall)
         }
     }
+    Text(
+        "Barras em cinza têm menos de ${StatsCalculator.MIN_SAMPLE} respostas: ainda é cedo para confiar na porcentagem.",
+        Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
+/** Em palavras, porque no tempo "subir" é piorar: "melhor, " / "pior, " / "" se igual. */
+private fun trend(now: Double, before: Double, higherIsBetter: Boolean): String = when {
+    now == before -> ""
+    (now > before) == higherIsBetter -> "melhor, "
+    else -> "pior, "
+}
+
+/** Acerto e tempo típico de um grupo; em cinza quando ainda há poucas respostas para confiar. */
 @Composable
-private fun GroupLine(label: String, g: GroupStats) {
-    BarRow(label, g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)}", scoreColor(g.accuracy))
+private fun GroupLine(label: String, g: GroupStats, extra: String = "") {
+    if (g.attempts == 0) BarRow(label, 0f, "sem treino", Untrained)
+    else BarRow(label, g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.medianTimeMs)}$extra", if (g.reliable) scoreColor(g.accuracy) else Untrained)
 }
 
 @Composable
@@ -254,7 +286,7 @@ private fun FactRow(f: FactStats, stage: Stage, onFact: (Fact) -> Unit) {
     ) {
         Text("${f.fact.label} = ${f.fact.answer}", Modifier.width(120.dp), fontWeight = FontWeight.SemiBold)
         Text("${pct(f.accuracy)} de ${f.attempts}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Text(secs(f.avgTimeMs), Modifier.width(52.dp), style = MaterialTheme.typography.bodySmall)
+        Text(secs(f.medianTimeMs), Modifier.width(52.dp), style = MaterialTheme.typography.bodySmall)
         Text(stage.label, color = stageColor(stage), style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -287,6 +319,13 @@ private fun JourneyTab(s: AllStats) = TabColumn {
         progress = { (s.xp - from).toFloat() / (to - from) },
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     )
+
+    s.daysToMasterAll?.takeIf { it > 0 }?.let {
+        Text(
+            "🏁 No ritmo das últimas 2 semanas: cerca de $it ${if (it == 1) "dia" else "dias"} para dominar as 100.",
+            Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+        )
+    }
 
     SectionTitle("Onde cada conta está")
     Stage.entries.forEach { st -> BarRow(st.label, (counts[st] ?: 0) / 100f, "${counts[st] ?: 0}", stageColor(st), labelWidth = 112) }
@@ -351,9 +390,6 @@ private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
         MapMetric.entries.forEach { m -> FilterChip(colors = brandChipColors(), selected = metric == m, onClick = { metric = m }, label = { Text(m.label) }) }
     }
     val maxAttempts = s.facts.values.maxOf { it.attempts }.coerceAtLeast(1)
-    val times = s.facts.values.filter { it.avgTimeMs > 0 }.map { it.avgTimeMs }
-    val fastest = times.minOrNull() ?: 0
-    val slowest = times.maxOrNull() ?: 1
     Text("Linhas = tabuada, colunas = multiplicador. Toque numa conta para detalhes.", style = MaterialTheme.typography.bodySmall)
     Spacer(Modifier.height(8.dp))
     Row {
@@ -368,15 +404,16 @@ private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
                 val color = when {
                     f.attempts == 0 -> Untrained
                     metric == MapMetric.ACERTO -> scoreColor(f.accuracy)
-                    metric == MapMetric.TEMPO -> if (f.avgTimeMs == 0L) Bad else
-                        scoreColor(1.0 - (f.avgTimeMs - fastest).toDouble() / (slowest - fastest).coerceAtLeast(1))
+                    // escala fixa: até 3 s é fluente (verde); 8 s ou mais é contar nos dedos (vermelho)
+                    metric == MapMetric.TEMPO -> if (f.medianTimeMs == 0L) Bad else
+                        scoreColor(1.0 - ((f.medianTimeMs - Learning.FLUENT_MS).toDouble() / 5000).coerceIn(0.0, 1.0))
                     metric == MapMetric.DOMINIO -> stageColor(s.stageOf(f.fact))
                     else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f + 0.85f * f.attempts / maxAttempts)
                 }
                 val text = when {
                     f.attempts == 0 -> ""
                     metric == MapMetric.ACERTO -> "${(f.accuracy * 100).toInt()}"
-                    metric == MapMetric.TEMPO -> if (f.avgTimeMs == 0L) "–" else "%.1f".format(f.avgTimeMs / 1000.0)
+                    metric == MapMetric.TEMPO -> if (f.medianTimeMs == 0L) "–" else "%.1f".format(f.medianTimeMs / 1000.0)
                     metric == MapMetric.DOMINIO -> "${f.fact.answer}"
                     else -> "${f.attempts}"
                 }
@@ -393,40 +430,20 @@ private fun MapTab(s: AllStats, onFact: (Fact) -> Unit) = TabColumn {
     Text(
         when (metric) {
             MapMetric.ACERTO -> "% de acerto: vermelho = erra muito, verde = acerta sempre."
-            MapMetric.TEMPO -> "Segundos em média nas respostas certas: verde = mais rápido, vermelho = mais lento."
+            MapMetric.TEMPO -> "Segundos por resposta certa (tempo típico): verde = até 3 s, de cor; vermelho = 8 s ou mais."
             MapMetric.DOMINIO -> "Verde = dominada, azul = revisando, laranja = aprendendo, cinza = nova."
             MapMetric.VOLUME -> "Quantas vezes cada conta já foi respondida."
         },
         style = MaterialTheme.typography.bodySmall,
     )
-    SectionTitle("Etapas")
-    Stage.entries.reversed().forEach { st ->
-        val n = s.memory.values.count { it.stage == st }
-        BarRow(st.label, n / 100f, "$n contas", stageColor(st), labelWidth = 112)
-    }
-}
-
-@Composable
-private fun TablesTab(s: AllStats) = TabColumn {
-    SectionTitle("Por tabuada (acerto • tempo médio)")
-    s.tables.forEach { g ->
-        if (g.attempts == 0) BarRow("do ${g.key}", 0f, "não treinada", Untrained)
-        else BarRow("do ${g.key}", g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)}", scoreColor(g.accuracy))
-    }
-    val played = s.tables.filter { it.attempts > 0 }
-    if (played.isNotEmpty()) {
-        SectionTitle("Ranking (da mais forte para a mais fraca)")
-        played.sortedWith(compareByDescending<GroupStats> { it.accuracy }.thenBy { it.avgTimeMs }).forEachIndexed { i, g ->
-            Text("${i + 1}º  tabuada do ${g.key} — ${pct(g.accuracy)}, ${secs(g.avgTimeMs)}, ${g.mastered}/10 dominadas, ${g.attempts} respostas")
-        }
-    }
-    SectionTitle("Por multiplicador (×1 a ×10 em todas as tabuadas)")
-    s.multipliers.forEach { g ->
-        if (g.attempts == 0) BarRow("×${g.key}", 0f, "–", Untrained)
-        else BarRow("×${g.key}", g.accuracy.toFloat(), "${pct(g.accuracy)} • ${secs(g.avgTimeMs)}", scoreColor(g.accuracy))
-    }
-    SectionTitle("Tempo médio por tabuada")
-    ColumnChart(s.tables.map { it.avgTimeMs / 1000f }, (1..10).map { "$it" }, MaterialTheme.colorScheme.tertiary)
+    SectionTitle("Por tabuada (acerto • tempo • dominadas)")
+    s.tables.forEach { g -> GroupLine("do ${g.key}", g, " • ${g.mastered}/10") }
+    SectionTitle("Por multiplicador (×1 a ×10)")
+    s.multipliers.forEach { g -> GroupLine("×${g.key}", g, " • ${g.mastered}/10") }
+    Text(
+        "Barras em cinza têm menos de ${StatsCalculator.MIN_SAMPLE} respostas: ainda é cedo para confiar na porcentagem.",
+        Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -441,9 +458,19 @@ private fun EvolutionTab(s: AllStats) = TabColumn {
     val days = if (range == 0) s.days else s.days.filter { !it.date.isBefore(today.minusDays(range.toLong() - 1)) }
     val fmt = DateTimeFormatter.ofPattern("dd/MM")
     val labels = days.map { fmt.format(it.date) }
+    val curve = if (range == 0) s.masteredByDay else s.masteredByDay.filter { !it.first.isBefore(today.minusDays(range.toLong() - 1)) }
+    SectionTitle("Contas dominadas")
+    LineChart(curve.map { it.second.toFloat() }, curve.map { fmt.format(it.first) }, Good, minY = 0f, maxY = 100f) { "${it.toInt()}" }
+    if (curve.size >= 2) {
+        val gain = curve.last().second - curve.first().second
+        Text(
+            "De ${curve.first().second} para ${curve.last().second} no período (${if (gain >= 0) "+" else ""}$gain). É a linha que mais importa: ela só sobe com acerto rápido em dias diferentes.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     SectionTitle("Acerto por dia")
     LineChart(days.map { it.accuracy.toFloat() * 100 }, labels, Good, minY = 0f, maxY = 100f) { "${it.toInt()}%" }
-    SectionTitle("Tempo médio por dia (respostas certas)")
+    SectionTitle("Tempo por dia (respostas certas)")
     LineChart(days.map { if (it.avgTimeMs > 0) it.avgTimeMs / 1000f else null }, labels, MaterialTheme.colorScheme.primary, minY = 0f) {
         "%.1fs".format(it)
     }
@@ -505,6 +532,7 @@ private fun FactDialog(f: FactStats, s: AllStats, onTrain: () -> Unit, onDismiss
                 val m = s.memory[f.fact]
                 val st = s.stageOf(f.fact)
                 Text(st.label, color = stageColor(st), fontWeight = FontWeight.Bold)
+                if (m != null && m.lapses > 0) Text("Esquecida ${m.lapses}× depois de aprendida")
                 m?.due?.let { d -> if (m.box > 0) Text("Próxima revisão: ${if (!d.isAfter(LocalDate.now())) "hoje" else DateTimeFormatter.ofPattern("dd/MM").format(d)}") }
                 Text("💡 ${Tips.forFact(f.fact)}", style = MaterialTheme.typography.bodySmall)
                 if (f.attempts == 0) {
@@ -513,7 +541,7 @@ private fun FactDialog(f: FactStats, s: AllStats, onTrain: () -> Unit, onDismiss
                 }
                 Text("Tentativas: ${f.attempts} (${f.correct} certas, ${f.wrong} erradas)")
                 Text("Acerto geral: ${pct(f.accuracy)} • últimas 10: ${pct(f.recentAccuracy)}")
-                Text("Tempo médio: ${secs(f.avgTimeMs)} • mediana: ${secs(f.medianTimeMs)}")
+                Text("Tempo típico: ${secs(f.medianTimeMs)} • média: ${secs(f.avgTimeMs)}")
                 Text("Melhor tempo: ${secs(f.bestTimeMs)} • última: ${secs(f.lastTimeMs)}")
                 Text("Acertos seguidos agora: ${f.currentStreak}")
                 if (f.timeouts > 0) Text("Tempo esgotado: ${f.timeouts}×")
