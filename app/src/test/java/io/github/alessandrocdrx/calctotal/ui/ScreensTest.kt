@@ -7,9 +7,11 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.alessandrocdrx.calctotal.MainActivity
+import io.github.alessandrocdrx.calctotal.domain.Fact
 import io.github.alessandrocdrx.calctotal.domain.InputMethod
 import io.github.alessandrocdrx.calctotal.domain.Mode
 import io.github.alessandrocdrx.calctotal.domain.TrainingConfig
@@ -89,48 +91,72 @@ open class ScreensTest {
         rule.waitText("Montar meu treino ›")
         rule.click("Montar meu treino ›")
         rule.waitText("Qual treino?")
-        capture("03_escolha_nivel")
-        rule.click("Em ordem: 1 → 10")
-        capture("04_escolha_tabuadas")
-        rule.click("Próximo →")
-        capture("05_escolha_resposta")
-        rule.click("⌨️ Digitando")
-        capture("06_escolha_pronto")
+        capture("03_escolha_treino")
+        // um toque escolhe o jogo e já mostra tudo o que falta: tabuadas, como responder e Começar
+        rule.click("Em ordem")
+        rule.waitText("Quais tabuadas?")
+        rule.waitText("Como você vai responder?")
+        assertTrue(rule.onAllNodesWithText("Em que ordem?").fetchSemanticsNodes().isEmpty())
+        capture("04_escolha_pronto")
+        // a direção, que era outro modo, agora é uma opção do mesmo jogo
+        rule.click("Mais opções ▾")
+        rule.waitText("Em que ordem?")
+        capture("05_escolha_mais_opcoes")
+        rule.click("10 → 1")
+        rule.click("▶ Começar", substring = true)
+        rule.waitTag("key_OK")
+        assertEquals(Mode.DECRESCENTE, app.settings.config.mode)
+        assertEquals(Fact(10, 10), rule.currentFact())
     }
 
-    @Test fun etapas_do_treinar_sao_botoes() {
+    @Test fun treinar_volta_e_exige_tabuada() {
         launch()
         rule.click("Montar meu treino ›")
         rule.waitText("Qual treino?")
-        rule.click("Em ordem: 1 → 10")
+        rule.click("Misturado")
         rule.waitText("Quais tabuadas?")
-        // pular direto para a última etapa, e depois voltar para a primeira, tocando nas etapas
-        rule.click("Começar")
-        rule.waitText("Tudo pronto")
-        rule.click("Nível")
-        rule.waitText("Qual treino?")
-        // sem nenhuma tabuada escolhida, não dá para pular adiante
-        rule.click("Em ordem: 1 → 10")
+        // sem nenhuma tabuada escolhida, o botão explica o que falta e não começa
         rule.click("Nenhuma")
-        rule.click("Começar")
+        rule.waitText("Escolha uma tabuada")
+        rule.click("Escolha uma tabuada")
         rule.advance(300)
-        assertTrue(rule.onAllNodesWithText("Tudo pronto").fetchSemanticsNodes().isEmpty())
+        assertTrue(rule.onAllNodesWithTag("key_OK").fetchSemanticsNodes().isEmpty())
+        capture("06_escolha_sem_tabuada")
+        // "Voltar" leva para a lista de treinos
+        rule.click("← Voltar")
+        rule.waitText("Qual treino?")
     }
 
-    @Test fun misturar_as_tabuadas_no_resumo() {
+    @Test fun uma_tabuada_de_cada_vez_e_opcao_do_misturado() {
         launch()
         rule.waitText("Montar meu treino ›")
         rule.click("Montar meu treino ›")
         rule.waitText("Qual treino?")
-        rule.click("Uma tabuada de cada vez")
-        rule.click("Próximo →")
-        rule.click("⌨️ Digitando")
-        rule.waitText("Misturar as tabuadas")
-        capture("06b_resumo_sem_mistura")
-        rule.click("Misturar as tabuadas")
-        rule.waitText("Tabuadas misturadas")
-        rule.waitText("todas as perguntas")
-        capture("06c_resumo_misturado")
+        rule.click("Misturado")
+        rule.click("Mais opções ▾")
+        rule.waitText("Termina uma tabuada antes de passar para a próxima")
+        rule.click("Termina uma tabuada antes de passar para a próxima")
+        rule.advance(200)
+        capture("06b_misturado_uma_de_cada_vez")
+        rule.click("▶ Começar", substring = true)
+        rule.waitTag("key_OK")
+        assertEquals(Mode.CADA_TABUADA_ALEATORIA, app.settings.config.mode)
+    }
+
+    @Test fun da_para_comecar_sem_o_diagnostico() {
+        launch()
+        rule.waitText("Prefiro começar aprendendo aos poucos ›")
+        rule.click("Prefiro começar aprendendo aos poucos ›")
+        rule.waitText("Conta nova")
+        assertEquals(Mode.TREINO_DO_DIA, app.settings.config.mode)
+    }
+
+    @Test fun acerto_rapido_ganha_elogio() {
+        startWith(TrainingConfig(mode = Mode.CRESCENTE, tables = setOf(2), inputMethod = InputMethod.TECLADO))
+        rule.waitTag("key_OK")
+        rule.type(rule.currentFact().answer)
+        rule.waitText("De cor!")
+        capture("08b_treino_acerto_de_cor")
     }
 
     @Test fun treino_do_dia_apresentacao_e_erro_com_dica() {
@@ -166,10 +192,44 @@ open class ScreensTest {
         rule.waitTextMatching(Regex("""· [1-9]\d* XP · faltam"""))
         rule.advance(1500)
         capture("13_stats_jornada")
-        listOf("Resumo" to "14_stats_resumo", "Mapa 10×10" to "15_stats_mapa", "Tabuadas" to "16_stats_tabuadas",
+        listOf("Resumo" to "14_stats_resumo", "Mapa 10×10" to "15_stats_mapa",
             "Evolução" to "17_stats_evolucao", "Histórico" to "18_stats_historico").forEach { (tab, name) ->
             rule.click(tab)
             capture(name)
+        }
+        // os detalhes do Resumo ficam recolhidos até a pessoa pedir
+        rule.click("Resumo")
+        assertTrue(rule.onAllNodesWithText("Recordes").fetchSemanticsNodes().isEmpty())
+        rule.click("Mais detalhes ▾")
+        rule.waitText("Recordes")
+        capture("14b_stats_resumo_detalhes")
+        // a curva de contas dominadas abre a Evolução
+        rule.click("Evolução")
+        rule.waitText("Contas dominadas")
+    }
+
+    @Test fun progresso_vazio_tem_saida_para_treinar() {
+        launch()
+        rule.waitText("Progresso")
+        rule.click("Progresso")
+        rule.click("Resumo")
+        rule.waitText("Nenhuma resposta ainda")
+        rule.click("Começar a treinar")
+        rule.waitText("Qual treino?")
+    }
+
+    @Test fun detalhe_da_conta_treina_so_ela() {
+        launch(seed = true)
+        rule.waitText("Progresso")
+        rule.click("Progresso")
+        rule.waitTextMatching(Regex("""· [1-9]\d* XP · faltam"""))
+        rule.click("Mapa 10×10")
+        rule.advance(500)
+        rule.onAllNodesWithTag("celula_mapa")[0].performClick()
+        rule.waitText("Treinar esta conta")
+        rule.click("Treinar esta conta")
+        rule.waitFor("config só com a conta") {
+            app.settings.config.mode == Mode.PERSONALIZADO && app.settings.config.customFacts.size == 1
         }
     }
 

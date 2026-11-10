@@ -96,6 +96,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
                 onBack = { nav.back() },
                 onTrainAgain = { nav.go("training") { popUpTo("result/{id}") { inclusive = true } } },
                 onStats = { nav.go("stats") },
+                onHome = { nav.popBackStack("home", inclusive = false) },
             )
         }
         composable("stats") {
@@ -103,6 +104,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
                 onHome = { nav.popBackStack("home", inclusive = false) },
                 onTrain = { nav.go("setup") { popUpTo("home") } },
                 onOpenSession = { nav.go("result/$it") },
+                onTrainFact = { nav.go("training") { popUpTo("home") } },
             )
         }
         composable("settings") {

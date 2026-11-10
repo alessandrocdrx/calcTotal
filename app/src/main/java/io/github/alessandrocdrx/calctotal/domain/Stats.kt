@@ -66,7 +66,11 @@ data class GroupStats(
     val correct: Int,
     val avgTimeMs: Long,
     val mastered: Int = 0,
+    /** Tempo típico (mediana) das respostas certas: não é distorcido por uma resposta muito demorada. */
+    val medianTimeMs: Long = 0,
 ) {
+    /** Com poucas respostas, a porcentagem engana: use para avisar "poucos dados". */
+    val reliable: Boolean get() = attempts >= StatsCalculator.MIN_SAMPLE
     val accuracy: Double get() = if (attempts == 0) 0.0 else correct.toDouble() / attempts
 }
 
@@ -123,9 +127,17 @@ data class AllStats(
     val memory: Map<Fact, Memory> = emptyMap(),
     val xp: Int = 0,
     val achievements: List<Achievement> = emptyList(),
+    /** Contas dominadas ao fim de cada dia treinado (a curva que mostra o progresso de verdade). */
+    val masteredByDay: List<Pair<LocalDate, Int>> = emptyList(),
+    /** Revisões espaçadas feitas no dia certo: a taxa de acerto é quanto foi lembrado. */
+    val retention: GroupStats = GroupStats(0, 0, 0, 0),
+    /** Dias até dominar as 100 no ritmo das últimas 2 semanas; null se não dá para estimar. */
+    val daysToMasterAll: Int? = null,
 )
 
 object StatsCalculator {
+    /** Mínimo de respostas para uma porcentagem entrar em rankings e análises. */
+    const val MIN_SAMPLE = 10
 
     fun valid(answers: List<AnswerEntity>) = answers.filter { !it.recognitionIssue }
 
@@ -163,7 +175,8 @@ object StatsCalculator {
     ): AllStats {
         val answers = valid(answersAll)
         val facts = factStats(answers)
-        val memory = Learning.replay(answers, zone)
+        val log = ReplayLog()
+        val memory = Learning.replay(answers, zone, log)
         val trained = facts.values.filter { it.attempts > 0 }
         val referenceTime = trained.map { it.avgTimeMs }.filter { it > 0 }.median()
 
@@ -173,13 +186,14 @@ object StatsCalculator {
             correct = list.count { it.correct },
             avgTimeMs = list.filter { it.correct }.map { it.timeMs }.averageOrZero(),
             mastered = mastered,
+            medianTimeMs = list.filter { it.correct }.map { it.timeMs }.median(),
         )
 
         val tables = (1..10).map { t ->
-            group(answers.filter { it.a == t }, t, facts.values.count { it.fact.a == t && it.mastery == Mastery.DOMINADO })
+            group(answers.filter { it.a == t }, t, memory.values.count { it.fact.a == t && it.stage == Stage.DOMINADA })
         }
         val multipliers = (1..10).map { m ->
-            group(answers.filter { it.b == m }, m, facts.values.count { it.fact.b == m && it.mastery == Mastery.DOMINADO })
+            group(answers.filter { it.b == m }, m, memory.values.count { it.fact.b == m && it.stage == Stage.DOMINADA })
         }
 
         val dateOf = { ts: Long -> Instant.ofEpochMilli(ts).atZone(zone).toLocalDate() }
@@ -241,8 +255,29 @@ object StatsCalculator {
             memory = memory,
             xp = Gamification.xp(answers),
             achievements = Gamification.achievements(answers, sessions, memory, overview.bestDayStreak),
+            masteredByDay = log.masteredByDay.toList(),
+            retention = GroupStats(0, log.reviews, log.reviewsCorrect, 0),
+            daysToMasterAll = daysToMasterAll(log.masteredByDay.toList(), today),
         )
         return stats.copy(insights = insights(stats))
+    }
+
+    /**
+     * Projeção simples: contas dominadas ganhas nas últimas 2 semanas ÷ dias, aplicada ao que falta.
+     * Sem ganho no período (ou com menos de 3 dias de histórico) não há estimativa honesta.
+     */
+    fun daysToMasterAll(masteredByDay: List<Pair<LocalDate, Int>>, today: LocalDate, window: Long = 14): Int? {
+        if (masteredByDay.isEmpty()) return null
+        val now = masteredByDay.last().second
+        if (now >= 100) return 0
+        val from = today.minusDays(window)
+        val first = masteredByDay.first().first
+        // ponto de partida: o último dia até o começo da janela; se o histórico é mais novo, parte do zero
+        val base = masteredByDay.lastOrNull { !it.first.isAfter(from) }?.second ?: 0
+        val span = if (first.isAfter(from)) java.time.temporal.ChronoUnit.DAYS.between(first, today) + 1 else window
+        val gain = now - base
+        if (span < 3 || gain <= 0) return null
+        return kotlin.math.ceil((100 - now) * span.toDouble() / gain).toInt()
     }
 
     /** Retorna (sequência atual de dias, melhor sequência de dias). */
@@ -270,20 +305,20 @@ object StatsCalculator {
             out += "Responda pelo menos algumas dezenas de contas para as análises ficarem confiáveis."
             if (s.overview.attempts == 0) return out
         }
-        val playedTables = s.tables.filter { it.attempts >= 5 }
+        val playedTables = s.tables.filter { it.reliable }
         if (playedTables.size >= 2) {
             val best = playedTables.maxWith(compareBy<GroupStats> { it.accuracy }.thenBy { -it.avgTimeMs })
             val worst = playedTables.minWith(compareBy<GroupStats> { it.accuracy }.thenBy { -it.avgTimeMs })
-            out += "Sua tabuada mais forte é a do ${best.key} (${pct(best.accuracy)} de acerto, ${secs(best.avgTimeMs)} em média)."
+            out += "Sua tabuada mais forte é a do ${best.key} (${pct(best.accuracy)} de acerto, ${secs(best.medianTimeMs)} por conta)."
             if (worst.key != best.key) {
-                out += "Sua tabuada mais fraca é a do ${worst.key} (${pct(worst.accuracy)} de acerto, ${secs(worst.avgTimeMs)} em média)."
+                out += "Sua tabuada mais fraca é a do ${worst.key} (${pct(worst.accuracy)} de acerto, ${secs(worst.medianTimeMs)} por conta)."
             }
             val slowest = playedTables.filter { it.avgTimeMs > 0 }.maxByOrNull { it.avgTimeMs }
             if (slowest != null && slowest.key != worst.key) {
                 out += "A tabuada em que você mais demora é a do ${slowest.key} (${secs(slowest.avgTimeMs)})."
             }
         }
-        val playedMult = s.multipliers.filter { it.attempts >= 5 }
+        val playedMult = s.multipliers.filter { it.reliable }
         if (playedMult.size >= 2) {
             val worst = playedMult.minBy { it.accuracy }
             if (worst.accuracy < 0.9) {
@@ -339,7 +374,14 @@ object StatsCalculator {
         }
         val untrained = s.facts.values.count { it.attempts == 0 }
         if (untrained in 1..99) out += "Ainda há $untrained contas que você nunca respondeu."
-        out += "Você já domina ${s.overview.mastered} das 100 contas (≥90% de acerto recente e até 3s)."
+        if (s.retention.attempts >= MIN_SAMPLE) {
+            out += "Nas revisões espaçadas você lembrou ${pct(s.retention.accuracy)} das contas (${s.retention.correct} de ${s.retention.attempts}). " +
+                (if (s.retention.accuracy >= 0.85) "A memória está segurando bem." else "Vale manter o treino do dia em dia para fixar.")
+        }
+        out += "Você já domina ${s.overview.mastered} das 100 contas (acerto rápido, até 3 s, em revisões com dias de intervalo)."
+        s.daysToMasterAll?.takeIf { it > 0 }?.let {
+            out += "No ritmo das últimas 2 semanas, você domina as 100 em cerca de $it ${if (it == 1) "dia" else "dias"}."
+        }
         return out
     }
 }

@@ -81,6 +81,7 @@ fun ResultScreen(
     onBack: () -> Unit,
     onTrainAgain: () -> Unit,
     onStats: () -> Unit,
+    onHome: () -> Unit,
     vm: StatsViewModel = viewModel(),
 ) {
     var data by remember { mutableStateOf<ResultData?>(null) }
@@ -197,10 +198,9 @@ fun ResultScreen(
 
             val voice = d.answers.filter { it.inputMethod == InputMethod.VOZ.name }
             if (voice.isNotEmpty()) {
-                SectionTitle("Voz")
+                SectionTitle("Respondendo por voz")
                 val reaction = voice.mapNotNull { it.speechStartMs }.averageOrZero()
-                Text("Tempo médio até começar a falar: ${secs(reaction)}")
-                Text("Reaberturas do microfone: ${voice.sumOf { it.voiceAttempts }}")
+                Text("Você começou a falar, em média, ${secs(reaction)} depois de ver a conta.")
             }
 
             Spacer(Modifier.height(16.dp))
@@ -211,6 +211,7 @@ fun ResultScreen(
                 }, modifier = Modifier.fillMaxWidth()) { Text("Repetir este treino") }
             }
             OutlinedButton(onClick = onStats, modifier = Modifier.fillMaxWidth()) { Text("Ver estatísticas gerais") }
+            OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("Início") }
             Spacer(Modifier.height(24.dp))
         }
     }

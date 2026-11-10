@@ -54,4 +54,46 @@ class StatsCalculatorTest {
         assertEquals(1, all.days.size)
         assertTrue(day > 0)
     }
+
+    @Test fun tempoTipicoNaoEDistorcidoPorUmaRespostaDemorada() {
+        // 9 respostas de 2 s e uma de 60 s (a criança se distraiu): a média engana, a mediana não
+        val list = (0 until 10).map { ans(2, 3, 6, if (it == 9) 60_000 else 2_000, it.toLong()) }
+        val all = StatsCalculator.compute(list, emptyList(), ZoneOffset.UTC, LocalDate.of(1970, 1, 1))
+        val t = all.tables[1]
+        assertEquals(2_000, t.medianTimeMs)
+        assertTrue(t.avgTimeMs > 7_000)
+        assertTrue(t.reliable)
+        assertTrue(!all.tables[2].reliable)
+    }
+
+    @Test fun retencaoContaSoRevisoesEmOutroDia() {
+        // dia 0: aprende (repetir no mesmo dia não é revisão); dia 1: ainda não venceu, não conta;
+        // dia 3: venceu e lembrou; dia 10: venceu e esqueceu
+        val list = listOf(
+            ans(6, 7, 42, 2000, 1), ans(6, 7, 42, 2000, 2),
+            ans(6, 7, 42, 2000, day + 1),
+            ans(6, 7, 42, 2000, 3 * day + 1),
+            ans(6, 7, 40, 2000, 10 * day + 1),
+        )
+        val all = StatsCalculator.compute(list, emptyList(), ZoneOffset.UTC, LocalDate.of(1970, 1, 12))
+        assertEquals(2, all.retention.attempts)
+        assertEquals(1, all.retention.correct)
+    }
+
+    @Test fun dominadasPorDiaEProjecao() {
+        val today = LocalDate.of(2026, 3, 20)
+        // nada dominado: sem estimativa
+        assertEquals(null, StatsCalculator.daysToMasterAll(listOf(today.minusDays(5) to 0, today to 0), today))
+        // 20 dominadas em 10 dias de histórico: faltam 80 -> 40 dias
+        assertEquals(40, StatsCalculator.daysToMasterAll(listOf(today.minusDays(9) to 0, today to 20), today))
+        // histórico longo: só as últimas 2 semanas contam (de 30 para 44 = 1 por dia; faltam 56)
+        assertEquals(56, StatsCalculator.daysToMasterAll(listOf(today.minusDays(40) to 10, today.minusDays(14) to 30, today to 44), today))
+        assertEquals(0, StatsCalculator.daysToMasterAll(listOf(today to 100), today))
+        // a curva é registrada por dia treinado e as tabuadas usam a mesma definição de "dominada"
+        val list = (0 until 6).map { ans(2, 2, 4, 1000, it * day * 8) }
+        val all = StatsCalculator.compute(list, emptyList(), ZoneOffset.UTC, LocalDate.of(1970, 3, 1))
+        assertEquals(6, all.masteredByDay.size)
+        assertEquals(all.overview.mastered, all.masteredByDay.last().second)
+        assertEquals(all.overview.mastered, all.tables.sumOf { it.mastered })
+    }
 }

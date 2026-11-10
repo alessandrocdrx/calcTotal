@@ -2,6 +2,7 @@ package io.github.alessandrocdrx.calctotal.ui.screens
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -212,7 +213,7 @@ private fun ColumnScope.TrainingContent(st: TrainingUiState, vm: TrainingViewMod
             LinearProgressIndicator(progress = { 1f - st.elapsedMs / limit.toFloat() }, modifier = Modifier.fillMaxWidth(0.5f))
         }
 
-        if (fb != null) FeedbackCard(fb, vm)
+        if (fb != null) FeedbackCard(fb, vm, st.streak)
         else if (st.voice.enabled) VoicePanel(st.voice, vm::onMicTap)
         else if (st.voice.message.isNotEmpty()) Text(st.voice.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
     }
@@ -252,7 +253,7 @@ private fun ColumnScope.IntroContent(fact: io.github.alessandrocdrx.calctotal.do
 }
 
 @Composable
-private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel) {
+private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel, streak: Int) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clickable { vm.continueNow() },
         colors = CardDefaults.cardColors(containerColor = (if (fb.correct) Good else Bad).copy(alpha = 0.10f)),
@@ -269,6 +270,9 @@ private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel) {
             )
             if (!fb.correct) {
                 Text("${fb.fact.label} = ${fb.fact.answer}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            } else {
+                // o que o método premia: responder de cor (até 3 s) e manter a sequência
+                praise(fb.timeMs, streak)?.let { Text(it, color = Good, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) }
             }
             if (fb.tip != null) {
                 Text("💡 ${fb.tip}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
@@ -288,6 +292,13 @@ private fun FeedbackCard(fb: AnswerFeedback, vm: TrainingViewModel) {
     }
 }
 
+/** Elogio curto depois de um acerto: sequência redonda primeiro, depois a rapidez. */
+internal fun praise(timeMs: Long, streak: Int): String? = when {
+    streak >= 5 && streak % 5 == 0 -> "🔥 $streak seguidas!"
+    timeMs in 1..io.github.alessandrocdrx.calctotal.domain.Learning.FLUENT_MS -> "⚡ De cor!"
+    else -> null
+}
+
 @Composable
 private fun VoicePanel(voice: VoiceUi, onTap: () -> Unit) {
     val scale by animateFloatAsState(1f + voice.level * 0.5f, label = "nivel")
@@ -298,7 +309,8 @@ private fun VoicePanel(voice: VoiceUi, onTap: () -> Unit) {
                 .scale(if (voice.listening) scale else 1f)
                 .clip(CircleShape)
                 .background(if (voice.listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onTap),
+                .semantics { contentDescription = "Microfone" }
+                .clickable(role = Role.Button, onClick = onTap),
             contentAlignment = Alignment.Center,
         ) { Text("🎤", fontSize = 28.sp) }
         Text(
@@ -337,7 +349,8 @@ private fun Keypad(enabled: Boolean, onDigit: (Int) -> Unit, onBackspace: () -> 
                                     else -> MaterialTheme.colorScheme.surfaceVariant
                                 }.copy(alpha = if (enabled) 1f else 0.5f)
                             )
-                            .clickable(enabled = enabled) {
+                            .semantics { contentDescription = when (k) { "⌫" -> "Apagar"; "OK" -> "Responder"; else -> k } }
+                            .clickable(enabled = enabled, role = Role.Button) {
                                 when (k) {
                                     "⌫" -> onBackspace()
                                     "OK" -> onOk()
